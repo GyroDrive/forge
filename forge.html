@@ -414,7 +414,20 @@ fdcSearch(variant,50)
 if(!current())return;
 const off=result[0],usda=result[1];
 if(off.status==="fulfilled"&&off.value){
-return selectProduct(off.value);
+const first=off.value;
+if(!first.hasServingCalories&&usda.status==="fulfilled"){
+const exactLabel=usda.value.find(f=>
+barcodeIdentity(f.gtinUpc)===barcodeIdentity(code)&&
+f.labelNutrients?.calories?.value!=null);
+if(exactLabel){
+const candidate=normalizeUSDA(exactLabel);
+if(candidate.hasServingCalories&&
+(!first.servingGrams||Math.abs(candidate.servingGrams-first.servingGrams)<0.1)){
+return selectProduct(candidate);
+}
+}
+}
+return selectProduct(first);
 }
 if(off.status==="rejected")errors.add(off.reason.message);
 if(usda.status==="fulfilled"){
@@ -801,6 +814,389 @@ foodRequest++;
 document.addEventListener("visibilitychange",()=>{
 if(document.hidden)stopScanner();
 });
+
+/* FORGE_NUTRITION_61 */
+(function nutritionUpgrade(){
+const correctionKey="forge-food-corrections-v1";
+const originalOFF=normalizeOFF;
+const originalUSDA=normalizeUSDA;
+const originalSelect=selectProduct;
+const originalNutrition=nutritionPage;
+const originalSettings=settingsPage;
+
+function positiveValue(value){
+if(value===null||value===undefined||String(value).trim()==="")return null;
+const n=Number(value);
+return Number.isFinite(n)&&n>=0?n:null;
+}
+
+function correctionMap(){
+const data=read(correctionKey,{});
+return data&&typeof data==="object"&&!Array.isArray(data)?data:{};
+}
+
+function productKey(p){
+const code=cleanCode(p?.code);
+return validUpc(code)?barcodeIdentity(code):"";
+}
+
+function findCorrection(p){
+const key=productKey(p);
+const c=key?correctionMap()[key]:null;
+if(!c||!Number.isFinite(c.grams)||c.grams<=0||
+!c.nutrients||typeof c.nutrients!=="object")return null;
+return c;
+}
+
+function normalizeEnergy(p,servingCalories,source){
+const g=p.servingGrams;
+const n=p.nutrients;
+const kcal=positiveValue(servingCalories);
+if(kcal!==null&&Number.isFinite(g)&&g>0&&!p.volumeOnly){
+n.energy=kcal*100/g;
+p.labelCalories=kcal;
+p.energySource=source;
+p.hasServingCalories=true;
+}else if(Number.isFinite(n.energy)){
+p.energySource="Database energy per 100 g";
+}else if([n.protein,n.carbs,n.fat].every(Number.isFinite)){
+n.energy=n.protein*4+n.carbs*4+n.fat*9;
+p.energySource="Estimated from protein, carbs and fat";
+}else{
+p.energySource="Calories not reported";
+}
+return p;
+}
+
+normalizeOFF=function(product){
+const p=originalOFF(product);
+const raw=product?.nutriments||{};
+const direct=positiveValue(raw["energy-kcal_serving"]);
+const kj=positiveValue(raw["energy-kj_serving"]??raw.energy_serving);
+return normalizeEnergy(p,direct??(kj===null?null:kj/4.184),
+"Open Food Facts serving energy");
+};
+
+normalizeUSDA=function(food){
+const p=originalUSDA(food);
+return normalizeEnergy(p,food?.labelNutrients?.calories?.value,
+"USDA label calories");
+};
+
+function applyCorrection(p){
+const base={...p,nutrients:{...p.nutrients}};
+const c=findCorrection(p);
+if(c){
+base.nutrients=scaleNutrients(c.nutrients,100/c.grams);
+base.servingGrams=c.grams;
+base.defaultGrams=c.grams;
+base.servingKnown=true;
+base.servingLabel=formatFood(c.grams)+" g · saved serving";
+base.energySource="Your saved barcode correction";
+base.corrected=true;
+}
+base.originalProduct=p;
+return base;
+}
+
+selectProduct=function(product){
+originalSelect(applyCorrection(product));
+};
+
+function editorMarkup(p){
+if(!p||p.volumeOnly)return "";
+const key=productKey(p);
+const field=n=>`<div class="field">
+<label for="fix-${n.key}">${esc(n.label)} (${esc(n.unit)})</label>
+<input id="fix-${n.key}" data-fix="${n.key}" type="number"
+inputmode="decimal" min="0" step="any" placeholder="Not reported">
+</div>`;
+const primary=["energy","protein","carbs","fat"];
+return `<section id="nutrition-correction" class="card" style="margin:12px 0">
+<p class="eyebrow">FORGE 6.1 · Nutrition accuracy</p>
+<h3>Nutrition per serving</h3>
+<p id="calorie-source"></p>
+<p>Compare these numbers with the package. Edit only what needs changing.</p>
+<div class="form-grid">${primary.map(k=>field(N.find(n=>n.key===k))).join("")}</div>
+<details><summary>Edit additional nutrients</summary>
+<div class="form-grid">${N.filter(n=>!primary.includes(n.key)).map(field).join("")}</div>
+</details>
+${key?`<label style="display:flex;align-items:center;gap:10px">
+<input id="remember-fix" type="checkbox" checked style="width:23px;min-height:23px">
+Remember edits for this barcode</label>
+<button type="button" id="save-fix" class="small primary">Save correction</button>
+${p.corrected?`<button type="button" id="forget-fix" class="small danger">Remove saved correction</button>`:""}`
+:`<p>No valid barcode is listed. Edits apply to this diary entry only.</p>`}
+<p id="correction-message" role="status"></p>
+<small>Values above are for one serving. The total below reflects the number eaten. Changing serving weight scales the values.</small>
+</section>`;
+}
+
+nutritionPage=function(){
+let html=originalNutrition();
+if(pendingProduct&&!pendingProduct.volumeOnly){
+const marker='<div id="live-nutrition"';
+const pos=html.indexOf(marker);
+if(pos>=0)html=html.slice(0,pos)+editorMarkup(pendingProduct)+html.slice(pos);
+}
+return html;
+};
+
+const get=id=>document.getElementById(id);
+
+function getSize(){
+return Number(get("serving-size-grams")?.value);
+}
+function getCount(){
+return Number(get("servings-eaten")?.value);
+}
+
+function fillEditor(){
+const root=get("nutrition-correction");
+if(!root||!pendingProduct)return;
+const size=getSize();
+const values=scaleNutrients(pendingProduct.nutrients,size/100);
+root.querySelectorAll("[data-fix]").forEach(input=>{
+const v=values[input.dataset.fix];
+input.value=size>0&&Number.isFinite(v)?
+String(Number(v.toFixed(6))):"";
+});
+root.dataset.ready="1";
+root.dataset.size=String(size);
+root.dataset.edited="0";
+get("calorie-source").textContent="Calories: "+
+(pendingProduct.energySource||"Database information");
+}
+
+function editorValues(){
+const root=get("nutrition-correction");
+if(!root)return null;
+const values=emptyNutrients();
+for(const input of root.querySelectorAll("[data-fix]")){
+if(input.validity.badInput||!input.checkValidity())return null;
+const raw=input.value.trim();
+const v=raw===""?null:Number(raw);
+if(v!==null&&(!Number.isFinite(v)||v<0))return null;
+values[input.dataset.fix]=v;
+}
+if(values.energy===null&&
+[values.protein,values.carbs,values.fat].every(Number.isFinite)){
+values.energy=values.protein*4+values.carbs*4+values.fat*9;
+}
+if(pendingProduct.netCarbPolicy==="subtractFiber"&&
+values.carbs!==null&&values.fiber!==null&&
+root.dataset.netEdited!=="1"){
+values.netCarbs=Math.max(0,values.carbs-values.fiber);
+}
+return values;
+}
+
+function saveCorrection(){
+const root=get("nutrition-correction");
+const p=pendingProduct;
+const key=productKey(p);
+const g=getSize();
+const values=editorValues();
+if(!root||!key||!values||!Number.isFinite(g)||g<=0||
+!Number.isFinite(values.energy)){
+notify("Enter a valid serving weight and calorie value.");
+return false;
+}
+const data=correctionMap();
+data[key]={
+name:String(p.name||"Product"),
+brand:String(p.brand||""),
+grams:g,
+nutrients:values,
+updatedAt:new Date().toISOString()
+};
+try{
+write(correctionKey,data);
+}catch(error){return false}
+p.nutrients=scaleNutrients(values,100/g);
+p.servingGrams=g;
+p.defaultGrams=g;
+p.servingKnown=true;
+p.servingLabel=formatFood(g)+" g · saved serving";
+p.corrected=true;
+p.energySource="Your saved barcode correction";
+root.dataset.edited="0";
+get("calorie-source").textContent="Calories: "+p.energySource;
+get("correction-message").textContent=
+"Saved. Future scans of this barcode will use your values.";
+notify("Barcode correction saved.");
+return true;
+}
+
+function removeCorrection(key){
+const data=correctionMap();
+delete data[key];
+write(correctionKey,data);
+}
+
+const oldPreview=updateFoodPreview;
+updateFoodPreview=function(){
+const root=get("nutrition-correction");
+if(!root||!pendingProduct)return oldPreview();
+if(root.dataset.ready!=="1")fillEditor();
+
+const size=getSize(),count=getCount();
+const oldSize=Number(root.dataset.size);
+if(size>0&&Number.isFinite(size)&&size!==oldSize){
+if(oldSize>0&&root.dataset.edited==="1"){
+root.querySelectorAll("[data-fix]").forEach(input=>{
+if(input.value!==""){
+const v=Number(input.value)*size/oldSize;
+input.value=Number.isFinite(v)?String(Number(v.toFixed(6))):"";
+}
+});
+root.dataset.size=String(size);
+}else{
+fillEditor();
+}
+}
+const box=get("live-nutrition");
+const total=get("total-serving-grams");
+if(!box)return;
+if(!(size>0&&count>0&&Number.isFinite(size*count))){
+box.textContent="Enter a valid serving weight and serving count.";
+if(total)total.textContent="—";
+return;
+}
+if(total)total.textContent=formatFood(size*count);
+const values=editorValues();
+if(!values){
+box.textContent="Check the nutrition fields for invalid numbers.";
+return;
+}
+const scaled=scaleNutrients(values,count);
+const source=get("fix-energy").value===""&&Number.isFinite(values.energy)?
+"Estimated from macros":
+root.dataset.energyEdited==="1"?"Your edited calories":
+pendingProduct.energySource||"Database";
+box.innerHTML="<strong>Total for "+formatFood(count)+
+" serving(s)</strong><br>"+macroPreview(scaled)+
+"<br><small>Calorie source: "+esc(source)+"</small>";
+};
+
+document.addEventListener("input",event=>{
+const input=event.target;
+if(!input.matches("[data-fix]"))return;
+const root=get("nutrition-correction");
+if(!root)return;
+root.dataset.edited="1";
+if(input.dataset.fix==="energy")root.dataset.energyEdited="1";
+if(input.dataset.fix==="netCarbs")root.dataset.netEdited="1";
+get("correction-message").textContent="Unsaved changes";
+if(["carbs","fiber"].includes(input.dataset.fix)&&
+pendingProduct?.netCarbPolicy==="subtractFiber"&&
+root.dataset.netEdited!=="1"){
+const c=get("fix-carbs"),f=get("fix-fiber");
+if(c.value!==""&&f.value!==""){
+get("fix-netCarbs").value=
+String(Number(Math.max(0,Number(c.value)-Number(f.value)).toFixed(6)));
+}
+}
+updateFoodPreview();
+});
+
+document.addEventListener("click",event=>{
+const button=event.target.closest("button");
+if(!button)return;
+if(button.id==="save-fix"){
+event.preventDefault();
+if(saveCorrection()){
+get("nutrition-correction").dataset.energyEdited="0";
+updateFoodPreview();
+}
+return;
+}
+if(button.id==="forget-fix"){
+event.preventDefault();
+if(confirm("Remove the saved nutrition for this barcode?")){
+const p=pendingProduct;
+removeCorrection(productKey(p));
+selectProduct(p.originalProduct||p);
+notify("Saved correction removed.");
+}
+return;
+}
+if(button.dataset.forgetBarcode){
+event.preventDefault();
+if(confirm("Remove this saved barcode correction?")){
+removeCorrection(button.dataset.forgetBarcode);
+showPage("settings",true);
+notify("Correction removed.");
+}
+return;
+}
+if(button.dataset.action!=="add-pending-food")return;
+const root=get("nutrition-correction");
+if(!root||!pendingProduct)return;
+
+event.preventDefault();
+event.stopImmediatePropagation();
+updateFoodPreview();
+const p=pendingProduct;
+const size=getSize(),count=getCount();
+const grams=size*count;
+const values=editorValues();
+
+if(!Number.isFinite(grams)||size<=0||count<=0){
+return notify("Enter a valid weight and number of servings.");
+}
+if(!values||!Number.isFinite(values.energy)){
+return notify("Enter calories or complete all three macros.");
+}
+const scaled=scaleNutrients(values,count);
+if(!Number.isFinite(scaled.energy)){
+return notify("Check the serving amount.");
+}
+const edited=root.dataset.edited==="1";
+const remember=Boolean(get("remember-fix")?.checked);
+if(edited&&remember&&productKey(p)&&!saveCorrection())return;
+
+const source=get("fix-energy").value===""?
+"Estimated from macros":
+root.dataset.energyEdited==="1"?"Edited calories":
+p.energySource||"Database";
+
+addFood({
+name:p.name,
+brand:p.brand,
+meal:get("food-meal").value,
+amount:formatFood(count)+" serving(s) × "+formatFood(size)+
+" g = "+formatFood(grams)+" g",
+servings:count,
+servingSize:size,
+totalGrams:grams,
+servingLabel:p.servingLabel||"",
+source:p.source+" · "+source,
+barcode:p.code||"",
+nutrients:scaled
+});
+},true);
+
+settingsPage=function(){
+const rows=Object.entries(correctionMap());
+return originalSettings()+`<section class="card" style="margin-top:12px">
+<h2>Saved barcode corrections</h2>
+<p>${rows.length} saved product(s). These are stored on this device.</p>
+${rows.map(([key,c])=>`<article class="food-card" style="margin-top:8px">
+<div><strong>${esc(c?.name||"Product")}</strong>
+<div class="food-meta">${esc(key)} · ${formatFood(c?.grams)} g ·
+${formatFood(c?.nutrients?.energy)} kcal</div></div>
+<button type="button" class="small danger" data-forget-barcode="${esc(key)}">Remove</button>
+</article>`).join("")}
+</section>`;
+};
+
+const watchPreview=new MutationObserver(()=>{
+const root=get("nutrition-correction");
+if(root&&root.dataset.ready!=="1")updateFoodPreview();
+});
+watchPreview.observe(get("main-content"),{childList:true});
+})();
 
 buildNav();
 if(pref()){if(!plan())write(KEYS.plan,makePlan(pref()));planStart=startWeek(new Date());showPage("dashboard")}else showSetup();

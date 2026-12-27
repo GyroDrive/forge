@@ -69,7 +69,7 @@ color:#ffadb7;font-size:14px
 <p id="forge-status">Starting your fitness app…</p>
 <div id="forge-error" role="alert"></div>
 <button id="forge-retry" hidden onclick="location.reload()">Try again</button>
-<p>Version 6.0 · Mobile Edition</p>
+<p>Version 6.1 · Mobile Edition</p>
 <noscript>JavaScript is required. Open the published website in Safari.</noscript>
 </section>
 </div>
@@ -78,7 +78,7 @@ color:#ffadb7;font-size:14px
 (function(){
 "use strict";
 
-var VERSION="6.0";
+var VERSION="6.1";
 var started=false;
 var appError=null;
 var scannerLoading=false;
@@ -94,7 +94,8 @@ var dataKeys=[
 "forge-bodyweight-v1",
 "forge-nutrition-profile-v1",
 "forge-nutrition-diary-v1",
-"forge-water-v1"
+"forge-water-v1",
+"forge-food-corrections-v1"
 ];
 
 function byId(id){
@@ -459,6 +460,10 @@ function validateBackup(b){
 if(!plainObject(b)||b.application!=="FORGE"||
 b.format!==1||!plainObject(b.data))invalid();
 
+var correctionKey="forge-food-corrections-v1";
+if(!Object.prototype.hasOwnProperty.call(b.data,correctionKey)){
+b.data[correctionKey]=JSON.parse(localStorage.getItem(correctionKey)||"null");
+}
 safeTree(b.data,0);
 dataKeys.forEach(function(key){
 if(!Object.prototype.hasOwnProperty.call(b.data,key))invalid();
@@ -472,6 +477,21 @@ var weights=d[dataKeys[3]];
 var profile=d[dataKeys[4]];
 var foods=d[dataKeys[5]];
 var water=d[dataKeys[6]];
+var corrections=d[dataKeys[7]];
+if(corrections!==null){
+if(!plainObject(corrections))invalid();
+Object.keys(corrections).forEach(function(key){
+var c=corrections[key];
+if(!/^\d{14}$/.test(key)||!plainObject(c)||
+typeof c.name!=="string"||!Number.isFinite(c.grams)||c.grams<=0||
+!plainObject(c.nutrients)||!Number.isFinite(c.nutrients.energy)||
+c.nutrients.energy<0)invalid();
+Object.keys(c.nutrients).forEach(function(k){
+var v=c.nutrients[k];
+if(v!==null&&(!Number.isFinite(v)||v<0))invalid();
+});
+});
+}
 
 function date(v){
 return typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -610,7 +630,7 @@ if(header){
 var line=header.querySelector(".muted");
 if(line){
 line.id="forge-version";
-line.textContent="V6.0";
+line.textContent="V6.1";
 }
 }
 
@@ -624,11 +644,11 @@ var tools=document.createElement("section");
 tools.className="card";
 tools.id="forge-tools";
 tools.innerHTML=
-'<h2>FORGE · Version 6.0</h2>'+
+'<h2>FORGE · Version 6.1</h2>'+
 '<p id="forge-connectivity"></p>'+
 '<p id="forge-offline-state"></p>'+
 '<h3>Backup & restore</h3>'+
-'<p>Save workouts, plans, body weight, nutrition, water and preferences. Your USDA API key is excluded.</p>'+
+'<p>Save workouts, plans, body weight, nutrition, water, preferences and barcode corrections. Your USDA API key is excluded.</p>'+
 '<button type="button" class="primary" id="forge-export">Export backup</button>'+
 '<button type="button" id="forge-import">Import backup</button>'+
 '<input type="file" id="forge-file" accept=".json,application/json" hidden>'+
@@ -762,7 +782,7 @@ var timer=setTimeout(function(){controller.abort()},20000);
 
 var response;
 try{
-response=await fetch("./forge.html",{
+response=await fetch("./forge.html?v=6.1",{
 signal:controller.signal,
 cache:"no-cache"
 });
@@ -789,6 +809,9 @@ throw Error("The application file is not the expected complete FORGE Version 5 s
 }
 
 var code=originalScript.textContent;
+if(!code.includes("FORGE_NUTRITION_61")){
+throw Error("FORGE 6.1 needs the updated forge.html. Confirm both files were published and refresh when online.");
+}
 var oldCamera="reader.decodeFromVideoDevice(undefined,video,result=>{";
 var newCamera='reader.decodeFromConstraints({audio:false,video:{facingMode:{ideal:"environment"}}},video,result=>{';
 
