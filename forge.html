@@ -93,7 +93,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 </head>
 <body>
-<header><div class="brand"><span class="brand-mark">F</span>FORGE</div><span class="muted">Personal fitness</span></header>
+<header><div class="brand"><img src="./icon.png" alt="" width="34" height="34" style="vertical-align:middle;margin-right:8px;border-radius:9px">FORGE</div><span class="muted">Personal fitness</span></header>
 <nav class="sidebar" aria-label="Main navigation"><div class="nav-list" id="desktop-nav"></div></nav>
 <main id="main-content" tabindex="-1"></main>
 <nav class="bottom-nav" aria-label="Main navigation"><div class="nav-list" id="mobile-nav"></div></nav>
@@ -913,7 +913,7 @@ inputmode="decimal" min="0" step="any" placeholder="Not reported">
 </div>`;
 const primary=["energy","protein","carbs","fat"];
 return `<section id="nutrition-correction" class="card" style="margin:12px 0">
-<p class="eyebrow">FORGE 6.1 · Nutrition accuracy</p>
+<p class="eyebrow">FORGE 7.0 · Nutrition accuracy</p>
 <h3>Nutrition per serving</h3>
 <p id="calorie-source"></p>
 <p>Compare these numbers with the package. Edit only what needs changing.</p>
@@ -1198,6 +1198,526 @@ if(root&&root.dataset.ready!=="1")updateFoodPreview();
 watchPreview.observe(get("main-content"),{childList:true});
 })();
 
+/* FORGE_RECIPE_VERSION_7 */
+(function forgeRecipeUpgrade(){
+"use strict";
+const RK="forge-recipes-v7";
+const keys=["energy","protein","carbs","fat"];
+const labels=["Calories (kcal)","Protein (g)","Carbs (g)","Fat (g)"];
+const q=id=>document.getElementById(id);
+const uid=()=>globalThis.crypto?.randomUUID?.()||
+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const fmt=x=>Number.isFinite(x)?
+x.toLocaleString(undefined,{maximumFractionDigits:2}):"—";
+const zero=()=>({energy:0,protein:0,carbs:0,fat:0});
+const validNum=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0;
+const readRecipes=()=>{
+const v=read(RK,[]);
+return Array.isArray(v)?v:[];
+};
+let draft=null,logging=null,recipeQuery="";
+const storedFood=()=>foods().slice().reverse().filter(f=>
+f.nutrients&&keys.every(k=>validNum(f.nutrients[k])));
+function part(name=""){
+return {id:uid(),name,grams:0,mode:"direct",
+n:zero(),ingredients:[]};
+}
+function newRecipe(){
+return {id:uid(),name:"",type:"mixed",notes:"",
+servings:1,parts:[part("Finished dish")]};
+}
+function totalPart(p){
+if(p.mode==="direct")return {...p.n};
+const out=zero();
+for(const i of p.ingredients){
+for(const k of keys){
+out[k]+=i.n[k]*i.amount/i.basis;
+}
+}
+return out;
+}
+function totalRecipe(r){
+const n=zero();
+for(const p of r.parts){
+const a=totalPart(p);
+for(const k of keys)n[k]+=a[k];
+}
+return n;
+}
+function macroText(n){
+return `${fmt(n.energy)} kcal · P ${fmt(n.protein)} g · C ${fmt(n.carbs)} g · F ${fmt(n.fat)} g`;
+}
+function totalWeight(r){
+return r.parts.reduce((a,p)=>a+p.grams,0);
+}
+function validRecipe(r){
+return r&&typeof r.name==="string"&&r.name.trim()&&
+Array.isArray(r.parts)&&r.parts.length>0&&
+["mixed","separate"].includes(r.type)&&
+(r.type!=="mixed"||r.parts.length===1)&&
+Number.isFinite(r.servings)&&r.servings>0&&
+r.parts.every(p=>p.name.trim()&&Number.isFinite(p.grams)&&p.grams>0&&
+["direct","ingredients"].includes(p.mode)&&
+(p.mode==="direct"?
+keys.every(k=>validNum(p.n[k])):
+p.ingredients.length>0&&p.ingredients.every(i=>
+i.name.trim()&&Number.isFinite(i.amount)&&i.amount>0&&
+Number.isFinite(i.basis)&&i.basis>0&&
+keys.every(k=>validNum(i.n[k]))))&&
+keys.every(k=>validNum(totalPart(p)[k])));
+}
+const css=document.createElement("style");
+css.textContent=`
+#recipe-home{margin:14px 0;border:1px solid #31547d}
+#recipe-home h2{color:#52d6a2}
+#recipe-home button{margin:4px 3px 4px 0}
+#recipe-home textarea{display:block;width:100%;min-height:135px;
+background:#0b1020;color:#f4f7ff;border:1px solid #354766;
+border-radius:11px;padding:12px;resize:vertical}
+#recipe-home label{display:block;font-size:13px;color:#b4c3df;margin-top:8px}
+#recipe-home input,#recipe-home select{margin-top:4px}
+.recipe-part{padding:13px;background:#0b1428;border:1px solid #344969;
+border-radius:13px;margin:12px 0}
+.recipe-ingredient{border-top:1px solid #324564;margin-top:10px;padding-top:12px}
+.recipe-result{background:#10382f;color:#a5f6d3;padding:13px;
+border-radius:10px;margin:11px 0;overflow-wrap:anywhere}
+.recipe-item{padding:13px 0;border-bottom:1px solid #2a3854;overflow-wrap:anywhere}
+.recipe-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.recipe-grid>*{min-width:0}
+@media(max-width:380px){.recipe-grid{grid-template-columns:1fr}}
+`;
+document.head.appendChild(css);
+function numberField(label,value,path,min=0){
+return `<label>${esc(label)}
+<input type="number" inputmode="decimal" min="${min}" step="any"
+data-rpath="${esc(path)}" value="${Number.isFinite(value)?esc(value):""}"></label>`;
+}
+function textField(label,value,path){
+return `<label>${esc(label)}<input maxlength="180" type="text"
+data-rpath="${esc(path)}" value="${esc(value)}"></label>`;
+}
+function macroFields(n,path){
+return `<div class="recipe-grid">${keys.map((k,i)=>
+numberField(labels[i],n[k],path+"."+k)).join("")}</div>`;
+}
+function btn(action,text,extra="",cls=""){
+return `<button type="button" class="${cls}" data-ra="${action}" ${extra}>${esc(text)}</button>`;
+}
+function library(){
+const recipes=readRecipes();
+return `<h2>My Recipes & Dinners</h2>
+<p>Weigh a complete dish or weigh your main and sides separately.</p>
+${btn("new","＋ Create recipe","","primary")}
+${btn("import","Upload or paste recipe")}
+<label>Search saved recipes
+<input id="r-search" placeholder="Chicken, soup, casserole…" value="${esc(recipeQuery)}"></label>
+<div id="r-list">${recipeRows(recipes)}</div>`;
+}
+function recipeRows(recipes){
+const rows=recipes.filter(r=>
+r.name.toLowerCase().includes(recipeQuery.toLowerCase()));
+if(!rows.length)return `<p class="empty">No matching recipes yet.</p>`;
+return rows.map(r=>`<article class="recipe-item">
+<h3>${esc(r.name)}</h3>
+<p>${r.type==="mixed"?"Combined dish":"Separate foods"} · ${fmt(totalWeight(r))} g cooked</p>
+<p>${esc(macroText(totalRecipe(r)))}</p>
+<p>${esc(r.parts.map(p=>p.name).join(" · "))}</p>
+${btn("log","Log portion",`data-rid="${esc(r.id)}"`,"primary")}
+${btn("edit","Edit",`data-rid="${esc(r.id)}"`)}
+${btn("copy","Duplicate",`data-rid="${esc(r.id)}"`)}
+${btn("delete","Delete",`data-rid="${esc(r.id)}"`,"danger")}
+</article>`).join("");
+}
+function importView(){
+return `<h2>Import homemade recipe</h2>
+<p>Upload a plain text recipe or paste its text below. Put the recipe title on the first line. Use Main: and Side: labels for separate dishes.</p>
+<label>Recipe text file<input type="file" id="r-file" accept=".txt,.md,text/plain,text/markdown"></label>
+<label>Recipe text<textarea id="r-text" placeholder="Grilled chicken with asparagus&#10;Main: Grilled chicken&#10;Side: Roasted asparagus"></textarea></label>
+<p>Nutrition labels such as Calories: 500, Protein: 40 g, Carbs: 35 g and Fat: 20 g can be recognized. Verify every value and serving basis.</p>
+${btn("parse","Review imported recipe","","primary")}
+${btn("cancel","Cancel")}`;
+}
+function parseText(text){
+const lines=text.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+if(!lines.length)throw Error("Paste a recipe first.");
+const r=newRecipe();
+r.name=lines[0].replace(/^#+\s*/,"").slice(0,180);
+r.notes=text;
+const tagged=lines.filter(x=>/^(main(?: dish)?|side(?: dish)?|component)\s*:/i.test(x))
+.map(x=>x.replace(/^[^:]+:\s*/,"").trim()).filter(Boolean);
+const mixed=/\b(soup|stew|chili|chilli|casserole|smoothie|lasagna|curry|risotto|batter|bread|cake|muffins?|oatmeal|porridge)\b/i.test(r.name);
+const split=r.name.split(/\s+(?:with|and|&|\+|served with)\s+|,\s*/i)
+.map(x=>x.trim()).filter(Boolean);
+if(tagged.length>1||(!mixed&&split.length>1)){
+r.type="separate";
+r.parts=(tagged.length>1?tagged:split).map(x=>part(x));
+}else{
+r.parts=[part(r.name)];
+}
+const serves=text.match(/(?:servings?|serves|yield)\s*[:=]?\s*(\d+(?:\.\d+)?)/i);
+if(serves&&Number(serves[1])>0)r.servings=Number(serves[1]);
+const patterns=[
+/(?:calories|kcal|energy)\s*[:=]?\s*(\d+(?:\.\d+)?)/i,
+/protein\s*[:=]?\s*(\d+(?:\.\d+)?)/i,
+/(?:carbohydrates|carbs)\s*[:=]?\s*(\d+(?:\.\d+)?)/i,
+/(?:total fat|fat)\s*[:=]?\s*(\d+(?:\.\d+)?)/i
+];
+if(r.type==="mixed"){
+patterns.forEach((re,i)=>{
+const m=text.match(re);
+r.parts[0].n[keys[i]]=m?Number(m[1]):null;
+});
+}
+return r;
+}
+function ingredientView(i,pi,ii){
+const base=`parts.${pi}.ingredients.${ii}`;
+return `<div class="recipe-ingredient">
+${textField("Ingredient",i.name,base+".name")}
+<div class="recipe-grid">
+${numberField("Amount used (g)",i.amount,base+".amount",0.001)}
+${numberField("Nutrition basis (g)",i.basis,base+".basis",0.001)}
+</div>
+<p>Enter nutrition for the basis above, not the entire recipe.</p>
+${macroFields(i.n,base+".n")}
+${btn("removeIngredient","Remove ingredient",`data-p="${pi}" data-i="${ii}"`,"small danger")}
+</div>`;
+}
+function partView(p,pi){
+const base="parts."+pi;
+const recent=storedFood().filter(f=>Number.isFinite(f.totalGrams)&&f.totalGrams>0);
+return `<article class="recipe-part">
+<h3>${draft.type==="mixed"?"Finished recipe":"Food "+(pi+1)}</h3>
+${textField("Food or dish name",p.name,base+".name")}
+${numberField("Total finished cooked weight (g)",p.grams||null,base+".grams",0.001)}
+<label>Nutrition calculation
+<select data-rmode="${pi}">
+<option value="direct" ${p.mode==="direct"?"selected":""}>Enter known nutrition</option>
+<option value="ingredients" ${p.mode==="ingredients"?"selected":""}>Calculate from ingredients</option>
+</select></label>
+${p.mode==="direct"?`
+<p>Enter totals for the entire cooked ${draft.type==="mixed"?"recipe":"component"}. Enter 0 only when the value is known to be zero.</p>
+${macroFields(p.n,base+".n")}
+${btn("multiply","Convert per-serving values to totals",`data-p="${pi}"`,"small")}
+${btn("per100","Convert cooked per-100-g values to totals",`data-p="${pi}"`,"small")}
+${btn("estimate","Estimate calories from macros",`data-p="${pi}"`,"small")}
+`:`<p>Include all ingredients, sauces and oils actually consumed. Use nutrition matching the state in which each ingredient was weighed.</p>
+${p.ingredients.map((i,ii)=>ingredientView(i,pi,ii)).join("")}
+${btn("ingredient","＋ Add ingredient",`data-p="${pi}"`,"primary")}
+<label>Reuse a previously logged weighed food
+<select id="r-recent-${pi}">
+<option value="">Choose food</option>
+${recent.map(f=>`<option value="${esc(f.id)}">${esc(f.name)} · ${fmt(f.totalGrams)} g · ${fmt(f.nutrients.energy)} kcal</option>`).join("")}
+</select></label>
+${btn("recent","Add selected food",`data-p="${pi}"`)}
+`}
+<div class="recipe-result" id="r-part-${pi}"></div>
+${draft.type==="separate"&&draft.parts.length>1?
+btn("removePart","Remove component",`data-p="${pi}"`,"danger"):""}
+</article>`;
+}
+function editor(){
+return `<h2>Recipe builder</h2>
+${textField("Recipe or dinner name",draft.name,"name")}
+<label>Recipe type<select id="r-type">
+<option value="mixed" ${draft.type==="mixed"?"selected":""}>Combined dish — soup, casserole, etc.</option>
+<option value="separate" ${draft.type==="separate"?"selected":""}>Separate foods — main and sides</option>
+</select></label>
+${numberField("Number of equal recipe servings",draft.servings,"servings",0.001)}
+<label>Recipe, ingredients and cooking instructions
+<textarea data-rpath="notes">${esc(draft.notes)}</textarea></label>
+<p class="warning">Verify imported values. A dinner's combined macros cannot determine nutrition for each side. Enter separate totals or ingredients for each food.</p>
+${draft.parts.map(partView).join("")}
+${draft.type==="separate"?btn("addPart","＋ Add another side or main"):""}
+<div class="recipe-result" id="r-total"></div>
+${btn("save","Save recipe","","primary")}
+${btn("cancel","Cancel")}`;
+}
+function refreshTotals(){
+if(!draft)return;
+draft.parts.forEach((p,i)=>{
+const box=q("r-part-"+i);
+if(!box)return;
+const n=totalPart(p);
+const ok=keys.every(k=>validNum(n[k]))&&
+(p.mode!=="ingredients"||p.ingredients.length>0&&
+p.ingredients.every(a=>a.amount>0&&a.basis>0&&keys.every(k=>validNum(a.n[k]))));
+box.textContent=ok?
+"Batch: "+macroText(n)+(p.grams>0?
+" | Per 100 g: "+macroText(scaleNutrients(n,100/p.grams)):""):
+"Complete all ingredient and nutrition values.";
+});
+const box=q("r-total");
+if(box){
+const n=totalRecipe(draft);
+box.textContent=validRecipe(draft)?
+"Entire recipe: "+macroText(n)+" | Per serving: "+
+macroText(scaleNutrients(n,1/draft.servings)):
+"Enter a recipe name, cooked weights and complete nutrition information.";
+}
+}
+function showHome(html,scroll=false){
+const home=q("recipe-home");
+if(!home)return;
+home.innerHTML=html;
+if(scroll)home.scrollIntoView({block:"start",behavior:"smooth"});
+}
+function showEditor(){
+showHome(editor());
+refreshTotals();
+}
+function logView(){
+const r=logging;
+return `<h2>${esc(r.name)}</h2>
+<p>Diary date: ${esc(selectedDate)}</p>
+<label>Meal<select id="r-meal">
+${["Breakfast","Lunch","Dinner","Snacks","Uncategorized"].map(m=>
+`<option ${m==="Dinner"?"selected":""}>${m}</option>`).join("")}
+</select></label>
+<p>${r.type==="mixed"?
+"Weigh the portion you ate, excluding the bowl or plate.":
+"Weigh each food separately. Leave any uneaten food at zero."}</p>
+${r.parts.map((p,i)=>`<article class="recipe-part">
+<h3>${esc(p.name)}</h3>
+<p>Full batch: ${fmt(p.grams)} g · ${esc(macroText(totalPart(p)))}</p>
+<div class="recipe-grid">
+<label>Amount eaten<input type="number" min="0" step="any" inputmode="decimal" id="r-eaten-${i}" value="0"></label>
+<label>Unit<select id="r-unit-${i}">
+<option value="g">Grams</option>
+<option value="oz">Ounces</option>
+<option value="serving">Equal servings</option>
+<option value="batch">Whole batches</option>
+</select></label></div>
+<div id="r-eat-preview-${i}" class="recipe-result"></div>
+</article>`).join("")}
+<div id="r-log-total" class="recipe-result"></div>
+${btn("commit","Add to diary","","primary")}
+${btn("cancel","Cancel")}`;
+}
+function portions(){
+if(!logging)return null;
+const rows=[];
+const sum=zero();
+for(let i=0;i<logging.parts.length;i++){
+const p=logging.parts[i];
+const input=q("r-eaten-"+i);
+const unit=q("r-unit-"+i).value;
+const a=Number(input.value);
+if(input.validity.badInput||!validNum(a))return null;
+const g=a*(unit==="oz"?28.349523125:
+unit==="serving"?p.grams/logging.servings:
+unit==="batch"?p.grams:1);
+if(!validNum(g))return null;
+const n=scaleNutrients(totalPart(p),g/p.grams);
+if(!keys.every(k=>validNum(n[k])))return null;
+q("r-eat-preview-"+i).textContent=fmt(g)+" g · "+macroText(n);
+if(g>0){
+for(const k of keys)sum[k]+=n[k];
+rows.push({id:uid(),date:selectedDate,meal:q("r-meal").value,
+name:logging.type==="mixed"?logging.name:logging.name+" — "+p.name,
+amount:fmt(g)+" g",totalGrams:g,recipeId:logging.id,
+recipeComponentId:p.id,source:"Homemade recipe",nutrients:n});
+}
+}
+q("r-log-total").textContent="Your portion: "+macroText(sum);
+return rows;
+}
+function renderLog(){
+showHome(logView(),true);
+portions();
+}
+const previousNutrition=nutritionPage;
+nutritionPage=function(){
+const html=previousNutrition();
+if(!profile())return html;
+const marker='<section class="chart-card"><h2>Daily nutrient totals';
+const block='<section id="recipe-home" class="card" style="scroll-margin-top:90px">'+library()+'</section>';
+return html.includes(marker)?html.replace(marker,()=>block+marker):html+block;
+};
+const oldDashboard=dashboard;
+dashboard=function(){
+const a=foods().filter(f=>f.date===localDate());
+const n=dailyTotals(a);
+return oldDashboard()+`<section class="card" style="margin-top:14px">
+<h2>Today's nutrition</h2>
+<p>${a.length?esc(macroText(n)):"No foods logged today."}</p>
+${a.some(f=>keys.some(k=>!Number.isFinite(f.nutrients?.[k])))?
+"<small>Partial totals: some values were not reported.</small>":""}
+<div><button type="button" data-ra="open">My Recipes & Dinners</button></div>
+</section>`;
+};
+document.addEventListener("input",e=>{
+const t=e.target;
+if(!t.closest("#recipe-home"))return;
+if(t.id==="r-search"){
+recipeQuery=t.value;
+q("r-list").innerHTML=recipeRows(readRecipes());
+return;
+}
+if(t.dataset.rpath&&draft){
+const path=t.dataset.rpath.split(".");
+let obj=draft;
+const last=path.pop();
+for(const k of path)obj=obj[k];
+obj[last]=t.type==="number"?
+(t.value===""?null:Number(t.value)):t.value;
+refreshTotals();
+}
+if(logging&&q("r-log-total")){
+if(!portions())q("r-log-total").textContent="Check portion amounts.";
+}
+});
+document.addEventListener("change",async e=>{
+const t=e.target;
+if(!t.closest("#recipe-home"))return;
+if(t.id==="r-file"){
+const f=t.files[0];
+if(!f)return;
+if(f.size>80000)return notify("Choose a recipe under 80 KB.");
+try{
+const text=await f.text();
+if(q("r-text"))q("r-text").value=text;
+}catch{notify("Could not read recipe text.");}
+return;
+}
+if(t.id==="r-type"&&draft){
+if(t.value==="mixed"&&draft.parts.length>1){
+if(!confirm("Combine existing components and their nutrition into one dish?")){
+t.value=draft.type;return;
+}
+const combined=part(draft.name||"Finished dish");
+combined.grams=totalWeight(draft);
+combined.n=totalRecipe(draft);
+draft.parts=[combined];
+}
+draft.type=t.value;
+showEditor();
+return;
+}
+if(t.dataset.rmode!==undefined&&draft){
+draft.parts[Number(t.dataset.rmode)].mode=t.value;
+showEditor();
+return;
+}
+if(logging&&q("r-log-total"))portions();
+});
+document.addEventListener("click",e=>{
+const b=e.target.closest("[data-ra]");
+if(!b)return;
+e.preventDefault();
+const a=b.dataset.ra,pi=Number(b.dataset.p),ii=Number(b.dataset.i);
+try{
+const list=readRecipes();
+const found=list.find(r=>r.id===b.dataset.rid);
+if(a==="open"){
+showPage("nutrition");
+q("recipe-home")?.scrollIntoView({behavior:"smooth"});
+return;
+}
+if(a==="cancel"){
+draft=null;logging=null;showHome(library());return;
+}
+if(a==="new"){
+draft=newRecipe();
+draft.parts[0].n={energy:null,protein:null,carbs:null,fat:null};
+logging=null;showEditor();return;
+}
+if(a==="import"){draft=null;logging=null;showHome(importView());return;}
+if(a==="parse"){
+const text=q("r-text").value;
+if(text.length>80000)return notify("Recipe text is too long.");
+draft=parseText(text);
+showEditor();
+notify("Review the suggested recipe type, serving basis and nutrition.");
+return;
+}
+if(a==="edit"||a==="copy"){
+if(!found)return;
+draft=clone(found);logging=null;
+if(a==="copy"){draft.id=uid();draft.name+=" (copy)";}
+showEditor();return;
+}
+if(a==="delete"){
+if(found&&confirm("Delete this saved recipe? Existing diary entries will remain.")){
+write(RK,list.filter(r=>r.id!==found.id));
+showHome(library());
+}
+return;
+}
+if(a==="log"){
+if(!found||!validRecipe(found))return notify("Check the saved recipe first.");
+logging=clone(found);draft=null;renderLog();return;
+}
+if(a==="commit"){
+const rows=portions();
+if(!rows?.length)return notify("Enter the portion you ate.");
+if(!rows.every(x=>keys.every(k=>validNum(x.nutrients[k]))))
+return notify("Invalid nutritional values.");
+write(KEYS.foods,[...foods(),...rows]);
+logging=null;
+showPage("nutrition",true);
+notify("Homemade meal added to your diary.");
+return;
+}
+if(!draft)return;
+if(a==="addPart"){
+const p=part();
+p.n={energy:null,protein:null,carbs:null,fat:null};
+draft.parts.push(p);
+}
+if(a==="removePart"&&draft.parts.length>1){
+if(!confirm("Remove this food from the recipe?"))return;
+draft.parts.splice(pi,1);
+}
+if(a==="ingredient"){
+draft.parts[pi].ingredients.push({name:"",amount:null,basis:100,
+n:{energy:null,protein:null,carbs:null,fat:null}});
+}
+if(a==="removeIngredient"){
+draft.parts[pi].ingredients.splice(ii,1);
+}
+if(a==="recent"){
+const f=storedFood().find(x=>x.id===q("r-recent-"+pi).value);
+if(!f||!(f.totalGrams>0))return notify("Select a weighed food.");
+const n={};for(const k of keys)n[k]=f.nutrients[k];
+draft.parts[pi].ingredients.push({name:f.name,amount:f.totalGrams,
+basis:f.totalGrams,n});
+}
+if(a==="multiply"||a==="per100"){
+const p=draft.parts[pi];
+const multiplier=a==="multiply"?draft.servings:p.grams/100;
+if(!(multiplier>0)||!Number.isFinite(multiplier)||
+!keys.every(k=>validNum(p.n[k])))
+return notify("Complete the weights, servings and nutrition first.");
+if(!confirm("Multiply these entered values by "+fmt(multiplier)+" to obtain the full batch totals?"))return;
+for(const k of keys)p.n[k]*=multiplier;
+}
+if(a==="estimate"){
+const n=draft.parts[pi].n;
+if(!["protein","carbs","fat"].every(k=>validNum(n[k])))
+return notify("Enter protein, carbs and fat first.");
+n.energy=n.protein*4+n.carbs*4+n.fat*9;
+}
+if(a==="save"){
+if(!validRecipe(draft))
+return notify("Complete all names, cooked weights and nutrition fields.");
+draft.name=draft.name.trim();
+draft.updatedAt=new Date().toISOString();
+const i=list.findIndex(r=>r.id===draft.id);
+if(i<0)list.unshift(draft);else list[i]=draft;
+write(RK,list);
+draft=null;recipeQuery="";
+showHome(library(),true);
+notify("Recipe saved.");
+return;
+}
+showEditor();
+}catch(error){
+notify(error.message||"Could not complete recipe action.");
+}
+});
+})();
 buildNav();
 if(pref()){if(!plan())write(KEYS.plan,makePlan(pref()));planStart=startWeek(new Date());showPage("dashboard")}else showSetup();
 </script>

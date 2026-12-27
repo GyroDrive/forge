@@ -2,7 +2,7 @@
   "id": "./",
   "name": "FORGE — Personal Fitness",
   "short_name": "FORGE",
-  "description": "Personal workout planning, strength tracking, nutrition, body weight and fitness progress.",
+  "description": "Personal workouts, homemade recipes, portion-based meal tracking, nutrition, body weight and fitness progress.",
   "lang": "en-US",
   "start_url": "./",
   "scope": "./",

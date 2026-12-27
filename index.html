@@ -62,14 +62,14 @@ color:#ffadb7;font-size:14px
 <body>
 <div id="forge-loader">
 <section>
-<div class="forge-logo">F</div>
+<img class="forge-logo" src="./icon.png" alt="FORGE">
 <h1>FORGE</h1>
 <p>PERSONAL FITNESS</p>
 <div class="load-track" id="loading-track"><div></div></div>
 <p id="forge-status">Starting your fitness app…</p>
 <div id="forge-error" role="alert"></div>
 <button id="forge-retry" hidden onclick="location.reload()">Try again</button>
-<p>Version 6.1 · Mobile Edition</p>
+<p>Version 7.0 · Mobile Edition</p>
 <noscript>JavaScript is required. Open the published website in Safari.</noscript>
 </section>
 </div>
@@ -78,7 +78,7 @@ color:#ffadb7;font-size:14px
 (function(){
 "use strict";
 
-var VERSION="6.1";
+var VERSION="7.0";
 var started=false;
 var appError=null;
 var scannerLoading=false;
@@ -95,7 +95,8 @@ var dataKeys=[
 "forge-nutrition-profile-v1",
 "forge-nutrition-diary-v1",
 "forge-water-v1",
-"forge-food-corrections-v1"
+"forge-food-corrections-v1",
+"forge-recipes-v7"
 ];
 
 function byId(id){
@@ -464,6 +465,47 @@ var correctionKey="forge-food-corrections-v1";
 if(!Object.prototype.hasOwnProperty.call(b.data,correctionKey)){
 b.data[correctionKey]=JSON.parse(localStorage.getItem(correctionKey)||"null");
 }
+var recipeKey="forge-recipes-v7";
+if(!Object.prototype.hasOwnProperty.call(b.data,recipeKey)){
+b.data[recipeKey]=JSON.parse(localStorage.getItem(recipeKey)||"null");
+}
+var recipes=b.data[recipeKey];
+if(recipes!==null){
+if(!Array.isArray(recipes))invalid();
+var recipeIds=new Set();
+recipes.forEach(function(r){
+if(!plainObject(r)||typeof r.id!=="string"||recipeIds.has(r.id)||
+typeof r.name!=="string"||typeof r.notes!=="string"||
+!["mixed","separate"].includes(r.type)||
+!Number.isFinite(r.servings)||r.servings<=0||
+!Array.isArray(r.parts)||!r.parts.length||
+(r.type==="mixed"&&r.parts.length!==1))invalid();
+recipeIds.add(r.id);
+function checkN(n){
+if(!plainObject(n))invalid();
+["energy","protein","carbs","fat"].forEach(function(k){
+if(!Number.isFinite(n[k])||n[k]<0)invalid();
+});
+}
+r.parts.forEach(function(p){
+if(!plainObject(p)||typeof p.id!=="string"||
+typeof p.name!=="string"||!Number.isFinite(p.grams)||p.grams<=0||
+!["direct","ingredients"].includes(p.mode)||
+!Array.isArray(p.ingredients)||!plainObject(p.n))invalid();
+if(p.mode==="direct")checkN(p.n);
+if(p.mode==="ingredients"&&!p.ingredients.length)invalid();
+p.ingredients.forEach(function(i){
+if(!plainObject(i)||typeof i.name!=="string"||
+!plainObject(i.n))invalid();
+if(p.mode==="ingredients"){
+if(!Number.isFinite(i.amount)||i.amount<=0||
+!Number.isFinite(i.basis)||i.basis<=0)invalid();
+checkN(i.n);
+}
+});
+});
+});
+}
 safeTree(b.data,0);
 dataKeys.forEach(function(key){
 if(!Object.prototype.hasOwnProperty.call(b.data,key))invalid();
@@ -630,7 +672,7 @@ if(header){
 var line=header.querySelector(".muted");
 if(line){
 line.id="forge-version";
-line.textContent="V6.1";
+line.textContent="V7.0";
 }
 }
 
@@ -644,11 +686,11 @@ var tools=document.createElement("section");
 tools.className="card";
 tools.id="forge-tools";
 tools.innerHTML=
-'<h2>FORGE · Version 6.1</h2>'+
+'<h2>FORGE · Version 7.0</h2>'+
 '<p id="forge-connectivity"></p>'+
 '<p id="forge-offline-state"></p>'+
 '<h3>Backup & restore</h3>'+
-'<p>Save workouts, plans, body weight, nutrition, water, preferences and barcode corrections. Your USDA API key is excluded.</p>'+
+'<p>Save workouts, plans, body weight, nutrition, water, preferences, recipes and barcode corrections. Your USDA API key is excluded.</p>'+
 '<button type="button" class="primary" id="forge-export">Export backup</button>'+
 '<button type="button" id="forge-import">Import backup</button>'+
 '<input type="file" id="forge-file" accept=".json,application/json" hidden>'+
@@ -782,7 +824,7 @@ var timer=setTimeout(function(){controller.abort()},20000);
 
 var response;
 try{
-response=await fetch("./forge.html?v=6.1",{
+response=await fetch("./forge.html?v=7.0",{
 signal:controller.signal,
 cache:"no-cache"
 });
@@ -791,7 +833,7 @@ clearTimeout(timer);
 }
 
 if(!response.ok){
-throw Error("Could not find forge.html (HTTP "+response.status+"). Check that the original Version 5 file was renamed correctly and uploaded beside index.html.");
+throw Error("Could not find forge.html (HTTP "+response.status+"). Check that the original Version 7 file was renamed correctly and uploaded beside index.html.");
 }
 
 var source=await response.text();
@@ -805,12 +847,12 @@ s.textContent.includes("function buildNav()");
 });
 
 if(!originalScript||!parsed.getElementById("main-content")){
-throw Error("The application file is not the expected complete FORGE Version 5 source.");
+throw Error("The application file is not the expected complete FORGE Version 7 source.");
 }
 
 var code=originalScript.textContent;
-if(!code.includes("FORGE_NUTRITION_61")){
-throw Error("FORGE 6.1 needs the updated forge.html. Confirm both files were published and refresh when online.");
+if(!code.includes("FORGE_NUTRITION_61")||!code.includes("FORGE_RECIPE_VERSION_7")){
+throw Error("FORGE 7.0 needs the updated forge.html. Confirm both files were published and refresh when online.");
 }
 var oldCamera="reader.decodeFromVideoDevice(undefined,video,result=>{";
 var newCamera='reader.decodeFromConstraints({audio:false,video:{facingMode:{ideal:"environment"}}},video,result=>{';

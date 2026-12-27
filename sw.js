@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "6.0.0";
+const VERSION = "7.0.0";
 const SCOPE = self.registration.scope;
 const PREFIX = "forge-pwa-" + encodeURIComponent(SCOPE) + "-";
 const CACHE_NAME = PREFIX + VERSION;
@@ -48,6 +48,7 @@ self.addEventListener("install", event => {
 
             if (
               !text.includes("FORGE_PATCH_VERSION_5") ||
+              !text.includes("FORGE_RECIPE_VERSION_7") ||
               !text.includes("function nutritionPage()")
             ) {
               throw new Error("Unexpected application source");
@@ -57,7 +58,7 @@ self.addEventListener("install", event => {
           if (path === "./index.html") {
             const text = await response.clone().text();
 
-            if (!text.includes("forge-loader")) {
+            if (!text.includes("forge-loader") || !text.includes('var VERSION="7.0";')) {
               throw new Error("Unexpected launcher source");
             }
           }
@@ -175,4 +176,4 @@ self.addEventListener("fetch", event => {
   })());
 });
 
-/* FORGE V6.1 nutrition release 1798402475765 */
+/* FORGE V7.0 homemade recipe release */
