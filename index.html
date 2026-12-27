@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FORGE">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" href="./icon.png">
+<title>FORGE — Personal Fitness</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;background:#0b1020;color:#f4f7ff;
+font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif
+}
+#forge-loader{
+min-height:100vh;min-height:100dvh;
+display:grid;place-items:center;text-align:center;
+padding:24px
+}
+#forge-loader section{max-width:440px;width:100%}
+.forge-logo{
+display:grid;place-items:center;width:94px;height:94px;
+margin:0 auto 22px;border-radius:26px;
+background:linear-gradient(135deg,#3596ff,#1551b4);
+font-size:58px;font-weight:950;
+box-shadow:0 10px 45px #176fe044
+}
+#forge-loader h1{font-size:38px;letter-spacing:5px;margin:0}
+#forge-loader p{color:#a9b9d4;line-height:1.6}
+#forge-loader button{
+background:#176fe0;color:white;border:0;
+padding:14px 20px;border-radius:12px;
+font-size:16px;font-weight:700
+}
+.load-track{
+background:#202e49;height:5px;border-radius:10px;
+overflow:hidden;margin:24px auto;width:190px
+}
+.load-track div{
+height:100%;width:45%;background:#58a6ff;
+animation:loading 1.3s infinite alternate
+}
+@keyframes loading{
+from{transform:translateX(0)}
+to{transform:translateX(125%)}
+}
+@media(prefers-reduced-motion:reduce){
+.load-track div{animation:none;width:100%}
+}
+#forge-error{
+white-space:pre-wrap;overflow-wrap:anywhere;
+color:#ffadb7;font-size:14px
+}
+</style>
+</head>
+<body>
+<div id="forge-loader">
+<section>
+<div class="forge-logo">F</div>
+<h1>FORGE</h1>
+<p>PERSONAL FITNESS</p>
+<div class="load-track" id="loading-track"><div></div></div>
+<p id="forge-status">Starting your fitness app…</p>
+<div id="forge-error" role="alert"></div>
+<button id="forge-retry" hidden onclick="location.reload()">Try again</button>
+<p>Version 6.0 · Mobile Edition</p>
+<noscript>JavaScript is required. Open the published website in Safari.</noscript>
+</section>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+var VERSION="6.0";
+var started=false;
+var appError=null;
+var scannerLoading=false;
+var scannerReady=false;
+var scannerWanted=false;
+var offlineReady=false;
+var registration=null;
+
+var dataKeys=[
+"forge-workouts-v1",
+"forge-preferences-v1",
+"forge-weekly-plan-v1",
+"forge-bodyweight-v1",
+"forge-nutrition-profile-v1",
+"forge-nutrition-diary-v1",
+"forge-water-v1"
+];
+
+function byId(id){
+return document.getElementById(id);
+}
+
+function showFailure(message){
+var loader=byId("forge-loader");
+if(!loader){
+loader=document.createElement("div");
+loader.id="forge-loader";
+loader.innerHTML=
+'<section><div class="forge-logo">F</div>'+
+'<h1>FORGE</h1>'+
+'<p id="forge-status">Unable to start FORGE</p>'+
+'<div id="forge-error" role="alert"></div>'+
+'<button id="forge-retry">Try again</button></section>';
+document.body.replaceChildren(loader);
+byId("forge-retry").onclick=function(){location.reload()};
+}
+var track=byId("loading-track");
+if(track)track.hidden=true;
+byId("forge-status").textContent="FORGE could not start.";
+byId("forge-error").textContent=message;
+byId("forge-retry").hidden=false;
+}
+
+function message(text){
+if(typeof window.notify==="function"){
+window.notify(text);
+}else{
+alert(text);
+}
+}
+
+function checkStorage(){
+var key="forge-storage-test-"+Date.now();
+try{
+localStorage.setItem(key,"ok");
+if(localStorage.getItem(key)!=="ok")throw Error("Unavailable");
+localStorage.removeItem(key);
+return true;
+}catch(error){
+return false;
+}
+}
+
+function installCompatibility(){
+if(!Object.hasOwn){
+Object.defineProperty(Object,"hasOwn",{
+value:function(object,key){
+return Object.prototype.hasOwnProperty.call(object,key);
+},
+configurable:true,writable:true
+});
+}
+if(!Array.prototype.at){
+Object.defineProperty(Array.prototype,"at",{
+value:function(i){
+i=Math.trunc(Number(i)||0);
+return this[i<0?this.length+i:i];
+},configurable:true,writable:true
+});
+}
+if(!String.prototype.at){
+Object.defineProperty(String.prototype,"at",{
+value:function(i){
+i=Math.trunc(Number(i)||0);
+return this[i<0?this.length+i:i];
+},configurable:true,writable:true
+});
+}
+}
+
+function mobileStyles(){
+var style=document.createElement("style");
+style.textContent=`
+html{
+-webkit-text-size-adjust:100%;
+text-size-adjust:100%;
+}
+body{
+min-height:100vh;
+min-height:100dvh;
+padding-left:env(safe-area-inset-left,0px);
+padding-right:env(safe-area-inset-right,0px);
+}
+header{
+padding-top:calc(13px + env(safe-area-inset-top,0px));
+}
+button,input,select,summary{
+touch-action:manipulation;
+}
+input,select,textarea{
+font-size:16px!important;
+max-width:100%;
+min-width:0;
+}
+input[type=date]{
+min-width:0;
+width:100%;
+}
+button{min-height:46px}
+fieldset{min-width:0}
+main{
+padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
+}
+.card,.exercise-card,.food-card,.field,
+.nutrient-row,.calendar-day,.energy-targets{
+min-width:0;
+overflow-wrap:anywhere;
+}
+.bottom-nav{
+padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+}
+.bottom-nav .nav-button{
+font-size:10px;
+min-height:54px;
+line-height:1.2;
+overflow-wrap:anywhere;
+}
+.bottom-nav .nav-icon{
+font-size:20px;
+margin-bottom:3px;
+}
+#notice{
+bottom:calc(87px + env(safe-area-inset-bottom,0px));
+}
+#scanner-video{
+display:block;
+width:100%;
+object-fit:cover;
+border-radius:14px;
+}
+#forge-tools{
+margin-top:14px;
+}
+#forge-tools button{
+margin:5px 4px 5px 0;
+}
+#forge-tools p{
+margin:7px 0;
+}
+#forge-update{
+position:fixed;z-index:30;
+bottom:calc(90px + env(safe-area-inset-bottom,0px));
+left:12px;right:12px;
+margin:auto;max-width:580px;
+background:#124373;
+border:1px solid #58a6ff;
+border-radius:15px;padding:15px;
+box-shadow:0 12px 40px #0006;
+}
+#forge-update button{margin:8px 6px 0 0}
+#forge-version{
+font-size:11px;color:#9ba9c3;
+letter-spacing:0;
+font-weight:600;
+}
+#forge-backup-result{
+overflow-wrap:anywhere;
+white-space:pre-wrap;
+}
+@media(max-width:759px){
+button.small{
+min-height:44px;
+}
+.set-row button.small{
+min-width:34px;
+padding:5px;
+}
+.sets-heading,.set-row{
+grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 33px 34px;
+gap:5px;
+}
+.set-row input[type=checkbox]{
+height:28px;width:28px;min-height:28px;
+}
+.exercise-top{grid-template-columns:minmax(0,1fr) auto}
+.history-actions{gap:5px}
+.question-group label{align-items:center}
+.question-group input[type=radio]{
+width:22px!important;
+height:22px;min-height:22px;
+}
+.energy-summary{padding:12px}
+.energy-ring-center{font-size:15px}
+.food-card{flex-wrap:wrap}
+.food-card>div{flex:1 1 180px}
+}
+@media(max-width:370px){
+.bottom-nav .nav-button{font-size:9px}
+.energy-ring-center{font-size:13px}
+.energy-ring-label{font-size:10px}
+.energy-ring:before{inset:6px}
+main{padding-left:10px;padding-right:10px}
+}
+@media(min-width:760px){
+.sidebar{
+top:calc(62px + env(safe-area-inset-top,0px));
+overflow-y:auto;
+}
+#notice{bottom:24px}
+}
+`;
+document.head.appendChild(style);
+}
+
+function prepareScanner(){
+document.addEventListener("click",function(event){
+var button=event.target.closest("[data-action]");
+if(!button)return;
+var action=button.dataset.action;
+if(action==="stop-scanner"){
+scannerWanted=false;
+return;
+}
+if(action!=="open-scanner")return;
+
+if(scannerReady&&window.ZXingBrowser)return;
+
+event.preventDefault();
+event.stopImmediatePropagation();
+scannerWanted=true;
+
+var panel=byId("scanner-panel");
+var status=byId("scanner-status");
+if(panel)panel.hidden=false;
+
+if(!window.isSecureContext||
+!navigator.mediaDevices||
+!navigator.mediaDevices.getUserMedia){
+if(status)status.textContent=
+"Camera access requires a secure HTTPS website. Enter the barcode manually.";
+return;
+}
+
+if(!navigator.onLine){
+if(status)status.textContent=
+"Barcode lookup requires an internet connection. Manual food entry is available.";
+return;
+}
+
+if(status)status.textContent="Loading barcode scanner…";
+if(scannerLoading)return;
+scannerLoading=true;
+
+var script=document.createElement("script");
+script.src="https://unpkg.com/@zxing/browser@0.2.1";
+script.async=true;
+
+var finished=false;
+var timer=setTimeout(function(){
+if(finished)return;
+finished=true;
+scannerLoading=false;
+scannerWanted=false;
+if(status)status.textContent=
+"Scanner download timed out. Try again or enter the barcode manually.";
+},15000);
+
+script.onload=function(){
+clearTimeout(timer);
+scannerLoading=false;
+scannerReady=Boolean(window.ZXingBrowser&&
+window.ZXingBrowser.BrowserMultiFormatReader);
+if(finished)return;
+finished=true;
+if(!scannerReady){
+if(status)status.textContent=
+"Scanner could not load. Use manual barcode entry.";
+return;
+}
+if(scannerWanted&&panel&&panel.isConnected&&!document.hidden){
+window.startScanner();
+}
+};
+script.onerror=function(){
+clearTimeout(timer);
+finished=true;
+scannerLoading=false;
+scannerWanted=false;
+if(status)status.textContent=
+"Scanner unavailable. Check your connection or enter the barcode manually.";
+};
+document.head.appendChild(script);
+},true);
+
+document.addEventListener("visibilitychange",function(){
+if(document.hidden)scannerWanted=false;
+});
+}
+
+function backupData(){
+var data={};
+dataKeys.forEach(function(key){
+var raw=localStorage.getItem(key);
+data[key]=raw===null?null:JSON.parse(raw);
+});
+return {
+application:"FORGE",
+format:1,
+version:VERSION,
+exportedAt:new Date().toISOString(),
+data:data
+};
+}
+
+function downloadBackup(){
+try{
+var backup=backupData();
+var blob=new Blob([JSON.stringify(backup,null,2)],
+{type:"application/json"});
+var url=URL.createObjectURL(blob);
+var link=document.createElement("a");
+link.href=url;
+link.download="FORGE-backup-"+
+new Date().toISOString().replace(/[:.]/g,"-")+".json";
+document.body.appendChild(link);
+link.click();
+link.remove();
+setTimeout(function(){URL.revokeObjectURL(url)},60000);
+backupStatus("Backup download requested. Confirm the JSON file was saved before replacing any data.");
+}catch(error){
+backupStatus("Backup failed: "+error.message);
+}
+}
+
+function backupStatus(text){
+var el=byId("forge-backup-result");
+if(el)el.textContent=text;
+else message(text);
+}
+
+function invalid(){
+throw Error("Invalid or unsupported FORGE backup.");
+}
+
+function plainObject(x){
+return x!==null&&typeof x==="object"&&!Array.isArray(x);
+}
+
+function safeTree(value,depth){
+if(depth>20)invalid();
+if(value===null||typeof value==="boolean")return;
+if(typeof value==="number"){
+if(!Number.isFinite(value))invalid();
+return;
+}
+if(typeof value==="string"){
+if(value.length>100000)invalid();
+return;
+}
+if(typeof value!=="object")invalid();
+Object.keys(value).forEach(function(k){
+if(k==="__proto__"||k==="prototype"||k==="constructor")invalid();
+safeTree(value[k],depth+1);
+});
+}
+
+function validateBackup(b){
+if(!plainObject(b)||b.application!=="FORGE"||
+b.format!==1||!plainObject(b.data))invalid();
+
+safeTree(b.data,0);
+dataKeys.forEach(function(key){
+if(!Object.prototype.hasOwnProperty.call(b.data,key))invalid();
+});
+
+var d=b.data;
+var ws=d[dataKeys[0]];
+var prefs=d[dataKeys[1]];
+var plan=d[dataKeys[2]];
+var weights=d[dataKeys[3]];
+var profile=d[dataKeys[4]];
+var foods=d[dataKeys[5]];
+var water=d[dataKeys[6]];
+
+function date(v){
+return typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+function array(v){
+if(v!==null&&!Array.isArray(v))invalid();
+return v||[];
+}
+function number(v){
+return typeof v==="number"&&Number.isFinite(v);
+}
+function numericMap(v){
+if(!plainObject(v))invalid();
+Object.values(v).forEach(function(n){
+if(n!==null&&!number(n))invalid();
+});
+}
+
+array(ws).forEach(function(w){
+if(!plainObject(w)||typeof w.id!=="string"||
+!date(w.date)||!Array.isArray(w.exercises))invalid();
+w.exercises.forEach(function(e){
+if(!plainObject(e)||typeof e.name!=="string"||
+!Array.isArray(e.sets))invalid();
+e.sets.forEach(function(s){
+if(!plainObject(s))invalid();
+["weight","reps"].forEach(function(k){
+if(s[k]!==""&&s[k]!=null&&!number(s[k]))invalid();
+});
+});
+});
+});
+
+if(prefs!==null){
+if(!plainObject(prefs))invalid();
+["goal","location","daysPerWeek","gender"].forEach(function(k){
+if(typeof prefs[k]!=="string")invalid();
+});
+}
+if(plan!==null){
+if(!plainObject(plan)||!Array.isArray(plan.days))invalid();
+plan.days.forEach(function(day){
+if(!plainObject(day)||!Array.isArray(day.exercises)||
+typeof day.id!=="string"||!Number.isInteger(day.weekday)||
+day.weekday<0||day.weekday>6)invalid();
+day.exercises.forEach(function(group){
+if(!plainObject(group)||!Array.isArray(group.exercises))invalid();
+group.exercises.forEach(function(e){
+if(!plainObject(e)||typeof e.name!=="string")invalid();
+});
+});
+});
+}
+
+array(weights).forEach(function(w){
+if(!plainObject(w)||!date(w.date)||
+!number(w.weight)||w.weight<=0)invalid();
+});
+
+if(profile!==null){
+if(!plainObject(profile))invalid();
+["age","heightFt","heightIn","currentLb","goalLb","weeklyRate"].forEach(function(k){
+if(!number(profile[k]))invalid();
+});
+if(profile.targets!=null)numericMap(profile.targets);
+if(profile.waterTarget!=null&&
+(!number(profile.waterTarget)||profile.waterTarget<=0))invalid();
+}
+
+array(foods).forEach(function(f){
+if(!plainObject(f)||typeof f.id!=="string"||
+typeof f.name!=="string"||!date(f.date))invalid();
+numericMap(f.nutrients);
+});
+
+if(water!==null){
+numericMap(water);
+Object.keys(water).forEach(function(k){
+if(!date(k)||!number(water[k])||water[k]<0)invalid();
+});
+}
+return b;
+}
+
+async function restoreBackup(file){
+if(!file)return;
+try{
+if(file.size>20000000)throw Error("Backup exceeds the 20 MB import limit.");
+var backup=validateBackup(JSON.parse(await file.text()));
+var d=backup.data;
+var summary=
+"Restore this FORGE backup?\n\n"+
+"Workouts: "+(d[dataKeys[0]]||[]).length+"\n"+
+"Weigh-ins: "+(d[dataKeys[3]]||[]).length+"\n"+
+"Food entries: "+(d[dataKeys[5]]||[]).length+
+"\n\nThis REPLACES the current data, not merges it. "+
+"Export your current backup first. Continue?";
+
+if(!confirm(summary))return;
+
+var previous={};
+dataKeys.forEach(function(k){
+previous[k]=localStorage.getItem(k);
+});
+
+try{
+dataKeys.forEach(function(k){
+if(d[k]===null)localStorage.removeItem(k);
+else localStorage.setItem(k,JSON.stringify(d[k]));
+});
+}catch(writeError){
+var recovered=true;
+try{
+dataKeys.forEach(function(k){localStorage.removeItem(k)});
+dataKeys.forEach(function(k){
+if(previous[k]!==null)localStorage.setItem(k,previous[k]);
+});
+}catch(rollbackError){
+recovered=false;
+}
+throw Error(recovered?
+"Restoration failed. Previous records were restored.":
+"Restoration failed and automatic recovery was incomplete. Keep your backup files.");
+}
+alert("Backup restored. FORGE will reload.");
+location.reload();
+}catch(error){
+backupStatus("Restore failed: "+error.message);
+}
+}
+
+function installTools(){
+var main=byId("main-content");
+var header=document.querySelector("header");
+if(header){
+var line=header.querySelector(".muted");
+if(line){
+line.id="forge-version";
+line.textContent="V6.0";
+}
+}
+
+function refreshTools(){
+var settings=byId("prefs-form");
+var setup=byId("setup-form");
+
+if((!settings&&!setup)||byId("forge-tools"))return;
+
+var tools=document.createElement("section");
+tools.className="card";
+tools.id="forge-tools";
+tools.innerHTML=
+'<h2>FORGE · Version 6.0</h2>'+
+'<p id="forge-connectivity"></p>'+
+'<p id="forge-offline-state"></p>'+
+'<h3>Backup & restore</h3>'+
+'<p>Save workouts, plans, body weight, nutrition, water and preferences. Your USDA API key is excluded.</p>'+
+'<button type="button" class="primary" id="forge-export">Export backup</button>'+
+'<button type="button" id="forge-import">Import backup</button>'+
+'<input type="file" id="forge-file" accept=".json,application/json" hidden>'+
+'<p id="forge-backup-result" role="status"></p>'+
+'<p><small>Backups contain personal information. Keep them private. Importing replaces the current records.</small></p>'+
+'<button type="button" id="forge-check-update">Check for updates</button>';
+
+main.appendChild(tools);
+byId("forge-export").onclick=downloadBackup;
+byId("forge-import").onclick=function(){
+byId("forge-file").click();
+};
+byId("forge-file").onchange=function(){
+var file=this.files[0];
+this.value="";
+restoreBackup(file);
+};
+byId("forge-check-update").onclick=async function(){
+if(!registration){
+backupStatus("Offline service is not currently registered.");
+return;
+}
+try{
+await registration.update();
+if(registration.waiting)offerUpdate(registration.waiting);
+else backupStatus("Update check requested. New versions will appear when ready.");
+}catch(error){
+backupStatus("Unable to check for updates. Check your connection.");
+}
+};
+updateStatus();
+}
+
+var observer=new MutationObserver(function(){
+refreshTools();
+});
+observer.observe(main,{childList:true});
+refreshTools();
+}
+
+function updateStatus(){
+var network=byId("forge-connectivity");
+var offline=byId("forge-offline-state");
+if(network)network.textContent=navigator.onLine?
+"Network: Online":"Network: Offline — manual tracking is available.";
+if(offline)offline.textContent=offlineReady?
+"Core application cached for offline use.":
+"Offline cache not yet confirmed. Stay online for initial setup.";
+}
+
+function offerUpdate(worker){
+if(byId("forge-update"))return;
+var box=document.createElement("aside");
+box.id="forge-update";
+box.setAttribute("role","status");
+box.innerHTML=
+'<strong>A FORGE update is ready.</strong>'+
+'<p>Save your work before updating.</p>'+
+'<button type="button" id="forge-apply">Update now</button>'+
+'<button type="button" id="forge-later">Later</button>';
+document.body.appendChild(box);
+byId("forge-later").onclick=function(){box.remove()};
+byId("forge-apply").onclick=function(){
+if(!confirm("Reload FORGE and discard any unsaved form changes?"))return;
+var refreshed=false;
+navigator.serviceWorker.addEventListener("controllerchange",function(){
+if(refreshed)return;
+refreshed=true;
+location.reload();
+});
+worker.postMessage({type:"SKIP_WAITING"});
+};
+}
+
+async function installOffline(){
+if(!("serviceWorker" in navigator)||!isSecureContext)return;
+try{
+registration=await navigator.serviceWorker.register("./sw.js",{
+scope:"./",updateViaCache:"none"
+});
+
+if(registration.waiting&&navigator.serviceWorker.controller){
+offerUpdate(registration.waiting);
+}
+
+registration.addEventListener("updatefound",function(){
+var worker=registration.installing;
+if(!worker)return;
+worker.addEventListener("statechange",function(){
+if(worker.state==="installed"&&navigator.serviceWorker.controller){
+offerUpdate(worker);
+}
+});
+});
+await navigator.serviceWorker.ready;
+offlineReady=true;
+updateStatus();
+}catch(error){
+offlineReady=false;
+updateStatus();
+console.warn("FORGE offline setup:",error);
+}
+}
+
+window.addEventListener("online",function(){
+updateStatus();
+if(registration)registration.update().catch(function(){});
+});
+window.addEventListener("offline",updateStatus);
+
+window.addEventListener("error",function(event){
+if(!started&&event.message)appError=event.message;
+});
+
+async function boot(){
+try{
+if(location.protocol==="file:"){
+throw Error("This launcher must be opened from the published HTTPS website, not directly from a downloaded file or Teams attachment.");
+}
+
+installCompatibility();
+
+if(!checkStorage()){
+throw Error("Browser storage is unavailable. Open FORGE directly in Safari and check that website storage is allowed. No records were changed.");
+}
+
+byId("forge-status").textContent="Loading workouts and nutrition…";
+
+var controller=new AbortController();
+var timer=setTimeout(function(){controller.abort()},20000);
+
+var response;
+try{
+response=await fetch("./forge.html",{
+signal:controller.signal,
+cache:"no-cache"
+});
+}finally{
+clearTimeout(timer);
+}
+
+if(!response.ok){
+throw Error("Could not find forge.html (HTTP "+response.status+"). Check that the original Version 5 file was renamed correctly and uploaded beside index.html.");
+}
+
+var source=await response.text();
+var parsed=new DOMParser().parseFromString(source,"text/html");
+
+var originalScript=Array.from(parsed.querySelectorAll("script:not([src])"))
+.find(function(s){
+return s.textContent.includes("FORGE_PATCH_VERSION_5")&&
+s.textContent.includes("function nutritionPage()")&&
+s.textContent.includes("function buildNav()");
+});
+
+if(!originalScript||!parsed.getElementById("main-content")){
+throw Error("The application file is not the expected complete FORGE Version 5 source.");
+}
+
+var code=originalScript.textContent;
+var oldCamera="reader.decodeFromVideoDevice(undefined,video,result=>{";
+var newCamera='reader.decodeFromConstraints({audio:false,video:{facingMode:{ideal:"environment"}}},video,result=>{';
+
+if(code.includes(oldCamera)){
+code=code.replace(oldCamera,newCamera);
+}
+
+code=code.replace(
+'const code=prompt("Enter the full barcode number:");',
+'const code=prompt("Enter the full barcode number:");'
+);
+
+parsed.querySelectorAll("style").forEach(function(style){
+var copy=document.createElement("style");
+copy.textContent=style.textContent;
+document.head.appendChild(copy);
+});
+
+mobileStyles();
+
+parsed.querySelectorAll("script").forEach(function(s){s.remove()});
+
+var content=document.createDocumentFragment();
+Array.from(parsed.body.childNodes).forEach(function(node){
+content.appendChild(document.importNode(node,true));
+});
+
+document.body.replaceChildren(content);
+prepareScanner();
+
+var script=document.createElement("script");
+script.textContent=code;
+document.body.appendChild(script);
+
+if(appError)throw Error(appError);
+
+if(!byId("main-content")||!byId("main-content").children.length){
+throw Error("The application did not finish initializing. Check the uploaded forge.html file and your browser version.");
+}
+
+started=true;
+installTools();
+installOffline();
+
+}catch(error){
+showFailure(error.name==="AbortError"?
+"Loading timed out. Check your internet connection and try again.":
+String(error.message||error));
+}
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

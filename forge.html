@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>FORGE — Personal Fitness</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c2e;--soft:#1c2740;--text:#f4f7ff;--muted:#9ba9c3;--line:#2a3854;--accent:#58a6ff;--green:#52d6a2;--red:#ff7b8b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}button{min-height:42px;padding:9px 13px;border:0;border-radius:11px;background:var(--soft);color:var(--text);font-weight:650;cursor:pointer}button:hover{filter:brightness(1.12)}button.primary{background:#176fe0;color:#fff}button.danger{color:var(--red)}button.small{min-height:36px;padding:6px 10px;font-size:13px}
+input,select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:13px 19px;border-bottom:1px solid var(--line);background:var(--bg)}
+.brand{font-size:21px;font-weight:900;letter-spacing:2px}.brand-mark{display:inline-grid;width:34px;height:34px;margin-right:8px;place-items:center;border-radius:10px;background:#176fe0}
+p,.muted{color:var(--muted)}p{margin:0}h1{margin:0 0 8px;font-size:clamp(28px,6vw,40px);line-height:1.15}h2{margin:0 0 8px;font-size:20px}h3{margin:0;font-size:16px}
+.sidebar{display:none;position:fixed;top:62px;bottom:0;left:0;width:215px;padding:16px 11px;border-right:1px solid var(--line);background:var(--bg)}
+.nav-list{display:grid;gap:6px}.nav-button{width:100%;text-align:left;background:transparent;color:var(--muted)}.nav-button[aria-current=page]{background:#16365f;color:var(--text)}.nav-icon{display:inline-block;width:28px}
+main{width:min(100%,1050px);margin:auto;padding:24px 15px 100px}.welcome{margin-bottom:18px}.eyebrow{margin:0 0 7px;color:var(--accent);font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
+.card,.dashboard-card,.calendar-day,.history-item,.chart-card,.stat-card,.exercise-card,.food-card,.question-group{padding:15px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
+.section-heading{margin:24px 0 10px}.form-grid,.stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field{min-width:0}.field label{display:block;margin-bottom:5px;color:var(--muted);font-size:13px}
+.form-grid{margin:10px 0}.question-list,.history-list,.plan-calendar,.food-results,.meal-list{display:grid;gap:10px}
+.plan-actions,.quick-actions,.history-actions,.form-actions,.range-tabs,.water-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.plan-actions{margin:12px 0}
+.calendar-date{margin-bottom:7px;color:var(--accent);font-weight:750}.calendar-day p{margin:7px 0}.calendar-exercises{padding-left:20px;color:var(--muted)}
+.exercise-card{margin:10px 0}.exercise-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:9px}
+.sets-heading,.set-row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 34px 34px;align-items:center;gap:6px}
+.sets-heading{color:var(--muted);font-size:12px}.set-row{margin:7px 0}.set-row input{padding:8px 5px}.set-number{text-align:center;color:var(--muted)}
+.history-top{display:flex;justify-content:space-between;gap:10px}.history-meta,.history-details,.food-meta{color:var(--muted);font-size:13px}.history-details{margin-top:8px}
+.stat-value{margin-top:3px;font-size:25px;font-weight:800}.empty{padding:17px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);text-align:center}
+.chart-card{margin:12px 0}.chart-wrap{width:100%;overflow:hidden;margin-top:10px}.chart-svg{display:block;width:100%;height:auto}
+.chart-grid{stroke:var(--line);stroke-width:1}.chart-label{fill:var(--muted);font:11px system-ui,sans-serif}.chart-line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.chart-point{fill:var(--green);stroke:var(--bg);stroke-width:2}
+.range-tabs button[aria-pressed=true]{background:#176fe0;color:#fff}
+.progress-row{margin:10px 0;padding:9px;border-radius:10px;background:var(--panel)}.progress-label{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,auto) minmax(60px,90px) 42px;align-items:center;gap:9px;font-size:13px}.progress-track{height:9px;overflow:hidden;border-radius:99px;background:#28344d}.progress-fill{height:100%;border-radius:99px;background:var(--accent)}
+.nutrient-group{margin:12px 0;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.nutrient-group>summary{padding:10px 13px;background:#222e48;font-size:20px;font-weight:700;list-style-position:inside}
+.nutrient-group[open]>summary{border-bottom:1px solid var(--line)}
+.nutrient-row{display:grid;grid-template-columns:minmax(125px,1fr) minmax(130px,auto) minmax(65px,90px) 42px;align-items:center;gap:9px;padding:9px 13px;background:var(--panel)}.nutrient-row:nth-child(odd){background:#10182a}.nutrient-label.sub{padding-left:22px}
+.meal-heading{display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border-radius:10px;background:var(--soft)}.food-card{display:flex;justify-content:space-between;align-items:flex-start;gap:9px;padding:11px}
+.food-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.energy-summary{display:grid;grid-template-columns:minmax(220px,.9fr) minmax(300px,1.1fr);gap:22px;align-items:center;margin:12px 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.energy-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center}
+.energy-ring{--ring-color:var(--green);--ring-pct:0%;width:min(100%,145px);aspect-ratio:1;margin:auto;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--ring-color) var(--ring-pct),#29344c 0);position:relative}
+.energy-ring:before{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--panel)}
+.energy-ring-center{position:relative;z-index:1;font-size:clamp(17px,2.3vw,24px);font-weight:800;line-height:1.1}
+.energy-ring-center small{display:block;font-size:13px;font-weight:650;color:var(--muted)}
+.energy-ring-label{margin-top:8px;font-weight:650}
+.energy-ring-wrap:nth-child(2) .energy-ring{--ring-color:#db78c4}
+.energy-ring-wrap:nth-child(3) .energy-ring{--ring-color:#ff8a67}
+.energy-targets{border-left:1px solid var(--line);padding-left:20px}
+.energy-targets h2{margin-bottom:12px}
+.target-line{margin:10px 0}.target-line-head{display:flex;justify-content:space-between;gap:8px;font-size:14px}.target-line .progress-track{height:10px;margin-top:5px;background:#28344c}
+#notice{display:none;position:fixed;right:14px;bottom:84px;z-index:8;max-width:calc(100vw - 28px);padding:11px 15px;border-radius:11px;background:#176fe0;color:#fff}
+#scanner-panel{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}#scanner-video{width:100%;max-height:50vh;background:#000;border-radius:10px}
+.bottom-nav{position:fixed;right:0;bottom:0;left:0;z-index:3;padding:5px 3px max(7px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+.bottom-nav .nav-list{grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}.bottom-nav .nav-button{min-height:46px;padding:4px 1px;text-align:center;font-size:9px}.bottom-nav .nav-icon{display:block;width:auto;font-size:17px}
+details{margin:10px 0}summary{cursor:pointer;font-weight:700;padding:8px 0}small{color:var(--muted)}
+@media(min-width:620px){.plan-calendar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:760px){.sidebar{display:block}main{width:auto;margin-left:215px;padding:32px clamp(24px,5vw,65px)}.bottom-nav{display:none}#notice{bottom:20px}}
+@media(max-width:640px){.energy-summary{grid-template-columns:1fr}.energy-targets{border-left:0;border-top:1px solid var(--line);padding:16px 0 0}.energy-rings{gap:7px}.energy-ring{width:min(100%,112px)}.energy-ring:before{inset:8px}.energy-ring-label{font-size:13px}}
+@media(max-width:520px){.stats-grid,.form-grid{grid-template-columns:1fr}.history-top{flex-direction:column}.nutrient-row{grid-template-columns:minmax(100px,1fr) auto 55px}.nutrient-row .nutrient-meter{display:none}.progress-label{grid-template-columns:minmax(100px,1fr) minmax(105px,auto)}.progress-label .progress-track,.progress-label .progress-percent{display:none}}
+
+.live-nutrition{
+margin:12px 0;padding:12px;background:#10182a;
+border:1px solid var(--line);border-radius:12px;
+overflow-wrap:anywhere;
+}
+.live-nutrition:empty{display:none}
+.live-nutrition strong{color:var(--green)}
+.warning{color:#ffbd84;margin:10px 0}
+button:disabled{opacity:.45;cursor:not-allowed}
+.food-card>div{min-width:0;overflow-wrap:anywhere}
+.food-card button{flex-shrink:0}
+.nutrient-row span,.target-line-head span{overflow-wrap:anywhere}
+.nutrient-row{grid-template-columns:minmax(100px,1fr) minmax(120px,1.5fr) minmax(50px,90px) 48px}
+.energy-ring-center{overflow-wrap:anywhere}
+#product-preview{scroll-margin-top:90px}
+#food-results{margin-top:12px}
+@media(max-width:950px){
+.energy-summary{grid-template-columns:1fr}
+.energy-targets{border-left:0;border-top:1px solid var(--line);padding:16px 0 0}
+}
+@media(max-width:560px){
+.nutrient-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px;gap:6px;padding:10px;font-size:12px}
+.nutrient-row .nutrient-meter{display:none}
+.energy-summary{padding:12px}
+.energy-ring-label{font-size:11px}
+.energy-ring-center{font-size:15px}
+.energy-ring-center small{font-size:11px}
+.food-search{grid-template-columns:1fr}
+.nutrient-group>summary{font-size:16px}
+.progress-label{grid-template-columns:1fr 1.3fr;font-size:12px}
+}
+</style>
+<script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
+</head>
+<body>
+<header><div class="brand"><span class="brand-mark">F</span>FORGE</div><span class="muted">Personal fitness</span></header>
+<nav class="sidebar" aria-label="Main navigation"><div class="nav-list" id="desktop-nav"></div></nav>
+<main id="main-content" tabindex="-1"></main>
+<nav class="bottom-nav" aria-label="Main navigation"><div class="nav-list" id="mobile-nav"></div></nav>
+<div id="notice" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+const KEYS={workouts:"forge-workouts-v1",prefs:"forge-preferences-v1",plan:"forge-weekly-plan-v1",weights:"forge-bodyweight-v1",profile:"forge-nutrition-profile-v1",foods:"forge-nutrition-diary-v1",water:"forge-water-v1",fdcKey:"forge-fdc-api-key-v1"};
+const pages={dashboard:["Dashboard","⌂"],workouts:["Workouts","▣"],plan:["Workout plan","🏋"],nutrition:["Nutrition","🍎"],progress:["Progress","↗"],records:["Records","🏆"],settings:["Settings","⚙"]};
+const setupQuestions=[
+{name:"gender",label:"Personalization preference",options:["Boy","Girl"]},
+{name:"goal",label:"Primary fitness goal",options:["Build muscle","Lose body fat","Build muscle and lose fat","Increase strength","Tone and define muscles","General fitness"]},
+{name:"daysPerWeek",label:"How many workout days per week?",options:["3 days","4 days","5 days","6 days","Changes weekly"]},
+{name:"location",label:"Where do you work out?",options:["Commercial gym","Home gym","Both"]}
+];
+const splits={"Full Body A":["Quads","Chest","Back","Hamstrings","Core"],"Full Body B":["Glutes","Chest","Back","Shoulders","Core"],"Full Body C":["Quads","Hamstrings","Shoulders","Biceps","Core"],"Upper A":["Chest","Back","Shoulders","Biceps","Triceps"],"Lower A":["Quads","Hamstrings","Glutes","Calves","Core"],"Upper B":["Chest","Back","Shoulders","Biceps","Triceps"],"Lower B":["Quads","Hamstrings","Glutes","Calves","Core"],Push:["Chest","Shoulders","Triceps"],Pull:["Back","Biceps","Shoulders"],Legs:["Quads","Hamstrings","Glutes","Calves","Core"]};
+const slots={3:[0,2,4],4:[0,1,3,5],5:[0,1,2,4,5],6:[0,1,2,3,4,5]};
+const ranges={week:7,month:30,threeMonths:90,sixMonths:180,year:365};
+const rangeNames={week:"Week",month:"Month",threeMonths:"3 Months",sixMonths:"6 Months",year:"1 Year"};
+const N=[
+["General","energy","Energy","kcal"],["General","alcohol","Alcohol","g"],["General","caffeine","Caffeine","mg"],["General","oxalate","Oxalate","mg"],["General","phytate","Phytate","mg"],["General","water","Water","g"],
+["Carbohydrates","carbs","Carbs","g"],["Carbohydrates","netCarbs","Net carbs","g"],["Carbohydrates","fiber","Fiber","g"],["Carbohydrates","insolubleFiber","Insoluble fiber","g"],["Carbohydrates","solubleFiber","Soluble fiber","g"],["Carbohydrates","starch","Starch","g"],["Carbohydrates","sugars","Sugars","g"],["Carbohydrates","addedSugars","Added sugars","g"],
+["Lipids","fat","Fat","g"],["Lipids","monounsaturated","Monounsaturated","g"],["Lipids","polyunsaturated","Polyunsaturated","g"],["Lipids","omega3","Omega-3","g"],["Lipids","ala","ALA","g"],["Lipids","dha","DHA","g"],["Lipids","epa","EPA","g"],["Lipids","omega6","Omega-6","g"],["Lipids","aa","AA","g"],["Lipids","la","LA","g"],["Lipids","saturated","Saturated fat","g"],["Lipids","transFat","Trans fats","g"],["Lipids","cholesterol","Cholesterol","mg"],
+["Protein","protein","Protein","g"],["Protein","cystine","Cystine","g"],["Protein","histidine","Histidine","g"],["Protein","isoleucine","Isoleucine","g"],["Protein","leucine","Leucine","g"],["Protein","lysine","Lysine","g"],["Protein","methionine","Methionine","g"],["Protein","phenylalanine","Phenylalanine","g"],["Protein","threonine","Threonine","g"],["Protein","tryptophan","Tryptophan","g"],["Protein","tyrosine","Tyrosine","g"],["Protein","valine","Valine","g"],
+["Vitamins","b1","B1 (Thiamine)","mg"],["Vitamins","b2","B2 (Riboflavin)","mg"],["Vitamins","b3","B3 (Niacin)","mg"],["Vitamins","b5","B5 (Pantothenic acid)","mg"],["Vitamins","b6","B6 (Pyridoxine)","mg"],["Vitamins","b12","B12 (Cobalamin)","µg"],["Vitamins","folate","Folate","µg"],["Vitamins","vitA","Vitamin A","µg"],["Vitamins","vitC","Vitamin C","mg"],["Vitamins","vitD","Vitamin D","µg"],["Vitamins","vitE","Vitamin E","mg"],["Vitamins","vitK","Vitamin K","µg"],
+["Minerals","calcium","Calcium","mg"],["Minerals","copper","Copper","mg"],["Minerals","iron","Iron","mg"],["Minerals","magnesium","Magnesium","mg"],["Minerals","manganese","Manganese","mg"],["Minerals","phosphorus","Phosphorus","mg"],["Minerals","potassium","Potassium","mg"],["Minerals","selenium","Selenium","µg"],["Minerals","sodium","Sodium","mg"],["Minerals","zinc","Zinc","mg"]
+].map(([group,key,label,unit])=>({group,key,label,unit}));
+const DV={fat:78,saturated:20,cholesterol:300,sodium:2300,carbs:275,fiber:28,addedSugars:50,protein:50,calcium:1300,iron:18,potassium:4700,vitD:20,vitC:90,vitA:900,vitE:15,vitK:120,b1:1.2,b2:1.3,b3:16,b6:1.7,b12:2.4,folate:400,magnesium:420,zinc:11,copper:.9,manganese:2.3,phosphorus:1250,selenium:55};
+let activePage=null,editId=null,dirty=false,planStart=null,chartRange="week",selectedDate=localDate(),pendingProduct=null,scannerControls=null,noticeTimer;
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function localDate(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function parseDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return null;const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12)}
+function read(key,fallback=[]){try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}}
+function write(key,val){
+try{localStorage.setItem(key,JSON.stringify(val))}
+catch(error){
+notify("Could not save data. Check browser storage and available space.");
+throw error;
+}
+}
+function workouts(){const x=read(KEYS.workouts,[]);return Array.isArray(x)?x:[]}
+function weights(){const x=read(KEYS.weights,[]);return Array.isArray(x)?x:[]}
+function foods(){const x=read(KEYS.foods,[]);return Array.isArray(x)?x:[]}
+function pref(){return read(KEYS.prefs,null)}function profile(){return read(KEYS.profile,null)}function plan(){return read(KEYS.plan,null)}
+function notify(msg){const n=document.querySelector("#notice");n.textContent=msg;n.style.display="block";clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.style.display="none",3600)}
+function recordWeight(date,value){const w=Number(value);if(!date||!Number.isFinite(w)||w<=0)return false;const all=weights(),i=all.findIndex(x=>x.date===date);if(i>=0)all[i]={date,weight:w};else all.push({date,weight:w});all.sort((a,b)=>a.date.localeCompare(b.date));write(KEYS.weights,all);return true}
+function weightAt(date){return weights().find(x=>x.date===date)?.weight??""}
+function questionMarkup(values={}){return setupQuestions.map(q=>`<fieldset class="question-group"><legend>${esc(q.label)}</legend>${q.options.map(v=>`<label style="display:inline-flex;gap:7px;margin:7px"><input style="width:auto" type="radio" name="${esc(q.name)}" value="${esc(v)}" ${values[q.name]===v?"checked":""} required>${esc(v)}</label>`).join("")}</fieldset>`).join("")}
+function buildNav(){for(const[key,[label,icon]]of Object.entries(pages))for(const id of["desktop-nav","mobile-nav"]){const b=document.createElement("button");b.type="button";b.className="nav-button";b.dataset.page=key;b.innerHTML=`<span class="nav-icon">${icon}</span>${label}`;b.onclick=()=>showPage(key);document.getElementById(id).append(b)}}
+function makePlan(p){const names=p.daysPerWeek==="4 days"?["Upper A","Lower A","Upper B","Lower B"]:p.daysPerWeek==="5 days"?["Upper A","Lower A","Push","Pull","Legs"]:p.daysPerWeek==="6 days"?["Push","Pull","Legs","Push","Pull","Legs"]:["Full Body A","Full Body B","Full Body C"];return{goal:p.goal,daysPerWeek:p.daysPerWeek,location:p.location,days:names.map((name,i)=>({id:`${name.toLowerCase().replace(/[^a-z0-9]+/g,"-")}-${i+1}`,weekday:(slots[names.length]||slots[3])[i],name,focus:splits[name].join(" · "),exercises:splits[name].map(group=>({group,exercises:[{name:group+" exercise"}]}))}))}}
+function startWeek(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function setupMarkup(){return `<section class="welcome"><p class="eyebrow">First-time setup</p><h1>Set up your training</h1><p>These preferences create a starter workout plan. Nutrition setup is separate.</p></section><form id="setup-form"><div class="question-list">${questionMarkup()}</div><button class="primary" style="margin-top:12px">Create workout plan</button></form>`}
+function weightBox(date){return `<div class="field" style="margin-top:10px"><label>Body weight for ${esc(date)} (lb)</label><input id="w-${esc(date)}" type="number" min="1" step=".1" value="${esc(weightAt(date))}" placeholder="Enter weight"><button class="small primary" data-action="save-weight" data-date="${esc(date)}">Save weight</button></div>`}
+function dashboard(){const ws=workouts(),t=localDate(),start=startWeek(new Date()),week=ws.filter(w=>{const d=parseDate(w.date);return d&&d>=start&&d<new Date(start.getFullYear(),start.getMonth(),start.getDate()+7,12)}).length,sets=ws.reduce((n,w)=>n+(w.exercises||[]).reduce((m,e)=>m+(e.sets||[]).filter(s=>s.done).length,0),0),todayPlan=plan()?.days?.find(d=>Number(d.weekday)===(new Date().getDay()+6)%7);return `<section class="welcome"><p class="eyebrow">Dashboard</p><h1>Your training at a glance</h1><p>Training, body weight, and today’s nutrition.</p></section><section class="dashboard-card"><h2>Today’s body weight</h2>${weightBox(t)}</section><div class="stats-grid" style="margin-top:11px"><section class="stat-card">Workouts logged<div class="stat-value">${ws.length}</div></section><section class="stat-card">Workouts this week<div class="stat-value">${week}</div></section><section class="stat-card">Completed sets<div class="stat-value">${sets}</div></section><section class="stat-card">Nutrition profile<div class="stat-value">${profile()?"Ready":"Set up"}</div></section></div>${todayPlan?`<section class="dashboard-card" style="margin-top:11px"><h2>Today’s planned workout</h2><p>${esc(todayPlan.name)} · ${esc(todayPlan.focus)}</p><button class="primary" data-action="start-plan" data-id="${esc(todayPlan.id)}" data-date="${t}">Start today’s workout</button></section>`:""}<div class="quick-actions" style="margin-top:12px"><button data-page-jump="workouts">Log a workout</button><button data-page-jump="plan">Workout plan</button><button data-page-jump="nutrition">Open nutrition diary</button></div>`}
+function planPage(){const p=plan();if(!p)return `<div class="empty">No plan yet. Complete setup to generate one.</div>`;const s=planStart||startWeek(new Date());planStart=new Date(s);const cards=Array.from({length:7},(_,i)=>{const d=new Date(s);d.setDate(d.getDate()+i);const ds=localDate(d),day=p.days.find(x=>Number(x.weekday)===i);if(!day)return `<article class="calendar-day"><div class="calendar-date">${d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}</div><h2>Rest day</h2><p>Recovery or light activity</p>${weightBox(ds)}</article>`;const saved=workouts().find(w=>w.date===ds&&w.planDayId===day.id);return `<article class="calendar-day"><div class="calendar-date">${d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}</div><h2>${esc(day.name)}</h2><p>${esc(day.focus)}</p><ul class="calendar-exercises">${day.exercises.map(g=>`<li>${esc(g.group)}: ${esc((g.exercises||[]).map(e=>e.name).join(", "))}</li>`).join("")}</ul>${saved?`<p style="color:var(--green)">✓ Workout saved</p><button data-action="edit-workout" data-id="${esc(saved.id)}">Open saved workout</button>`:`<button class="primary" data-action="start-plan" data-id="${esc(day.id)}" data-date="${ds}">Start workout</button>`}${weightBox(ds)}</article>`}).join("");const end=new Date(s);end.setDate(end.getDate()+6);return `<section class="welcome"><p class="eyebrow">Workout plan</p><h1>Weekly workout calendar</h1><p>${esc(p.goal)} · ${esc(p.daysPerWeek)} · ${esc(p.location)}</p></section><div class="plan-actions"><button data-action="week-prev">← Previous week</button><strong>${s.toLocaleDateString(undefined,{month:"short",day:"numeric"})} – ${end.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</strong><button data-action="week-next">Next week →</button><button class="primary" data-action="fresh-plan">Generate fresh plan</button></div><section class="plan-calendar">${cards}</section>`}
+function setRow(s={},i=1){return `<div class="set-row" data-set><span class="set-number">${i}</span><input type="number" min="0" step=".5" placeholder="lb" value="${esc(s.weight??"")}"><input type="number" min="1" step="1" placeholder="reps" value="${esc(s.reps??"")}"><label><input type="checkbox" ${s.done?"checked":""} aria-label="Set complete"></label><button type="button" class="small danger" data-action="remove-set">×</button></div>`}
+function exerciseCard(e={}){const ss=e.sets?.length?e.sets:[{}];return `<section class="exercise-card" data-exercise><div class="exercise-top"><input data-ex-name value="${esc(e.name||"")}" placeholder="Exercise name" required><button type="button" class="small danger" data-action="remove-exercise">Remove</button></div><div class="sets-heading"><span>Set</span><span>Weight</span><span>Reps</span><span>Done</span><span></span></div><div class="sets-list">${ss.map((s,i)=>setRow(s,i+1)).join("")}</div><button type="button" class="small" data-action="add-set">+ Add set</button></section>`}
+function historyList(){const ws=workouts().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));if(!ws.length)return `<div class="empty">No saved workouts yet.</div>`;return ws.map(w=>`<article class="history-item"><div class="history-top"><div><h3>${esc(w.name||"Workout")}</h3><div class="history-meta">${esc(w.date||"")} · ${(w.exercises||[]).length} exercises</div></div><div class="history-actions"><button class="small" data-action="edit-workout" data-id="${esc(w.id)}">Edit</button><button class="small" data-action="repeat-workout" data-id="${esc(w.id)}">Repeat</button><button class="small danger" data-action="delete-workout" data-id="${esc(w.id)}">Delete</button></div></div><div class="history-details">${(w.exercises||[]).map(e=>`${esc(e.name)} — ${(e.sets||[]).filter(s=>s.done).length}/${(e.sets||[]).length} sets complete`).join("<br>")}</div></article>`).join("")}
+function workoutPage(){return `<section class="welcome"><p class="eyebrow">Workouts</p><h1>Log a workout</h1><p>Enter exercises, sets, weights, reps, and completion. Data is saved in this browser.</p></section><form id="workout-form"><input type="hidden" name="planDayId"><div class="card"><div class="form-grid"><div class="field"><label>Workout name</label><input name="workoutName" maxlength="80" placeholder="For example, Upper body"></div><div class="field"><label>Date</label><input name="workoutDate" type="date" value="${localDate()}" required></div><div class="field"><label>Body weight (optional, lb)</label><input name="bodyWeight" type="number" min="1" step=".1" value="${esc(weightAt(localDate()))}"></div></div></div><div id="exercise-list">${exerciseCard()}</div><div class="form-actions"><button type="button" data-action="add-exercise">+ Add exercise</button><button class="primary" id="save-workout">Save workout</button><button type="button" data-action="cancel-edit" id="cancel-edit" hidden>Cancel edit</button></div></form><h2 class="section-heading">Saved workouts</h2><section class="history-list">${historyList()}</section>`}
+function calcTargets(p){const kg=Number(p.currentLb)*.45359237,cm=(Number(p.heightFt)*12+Number(p.heightIn))*2.54,age=Number(p.age),bmr=10*kg+6.25*cm-5*age+(p.sex==="male"?5:-161),factor={none:0,sedentary:.2,light:.375,moderate:.5,very:.9}[p.activity]??.2,tdee=bmr*(1+factor),rate=Number(p.weeklyRate)||0,goal=p.goalLb<p.currentLb?-1:p.goalLb>p.currentLb?1:0,kcal=Math.round(tdee+goal*rate*500);return{bmr:Math.round(bmr),tdee:Math.round(tdee),kcal,protein:Math.round(kcal*.25/4),carbs:Math.round(kcal*.45/4),fat:Math.round(kcal*.30/9)}}
+function profileForm(){const p=profile()||{};return `<form id="profile-form" class="card"><h2>Nutrition setup & daily targets</h2><p>For adults. Estimates are adjustable and are not medical advice.</p><div class="form-grid"><div class="field"><label>Age</label><input name="age" type="number" min="18" max="100" value="${esc(p.age||"")}" required></div><div class="field"><label>Formula setting</label><select name="sex" required><option value="">Choose</option><option value="female" ${p.sex==="female"?"selected":""}>Female constant (−161)</option><option value="male" ${p.sex==="male"?"selected":""}>Male constant (+5)</option></select></div><div class="field"><label>Height (feet)</label><input name="heightFt" type="number" min="3" max="8" value="${esc(p.heightFt||"")}" required></div><div class="field"><label>Height (inches)</label><input name="heightIn" type="number" min="0" max="11" value="${esc(p.heightIn??0)}" required></div><div class="field"><label>Current weight (lb)</label><input name="currentLb" type="number" min="1" step=".1" value="${esc(p.currentLb||"")}" required></div><div class="field"><label>Goal weight (lb)</label><input name="goalLb" type="number" min="1" step=".1" value="${esc(p.goalLb||"")}" required></div><div class="field"><label>Weekly change goal (lb/week)</label><select name="weeklyRate">${[0,.25,.5,.75,1].map(x=>`<option value="${x}" ${Number(p.weeklyRate)===x?"selected":""}>${x?x+" lb/week":"Maintain"}</option>`).join("")}</select></div><div class="field"><label>Activity level</label><select name="activity" required><option value="">Choose activity</option><option value="sedentary" ${p.activity==="sedentary"?"selected":""}>Mostly seated / desk work</option><option value="light" ${p.activity==="light"?"selected":""}>Some walking or light activity</option><option value="moderate" ${p.activity==="moderate"?"selected":""}>On feet much of day / active job</option><option value="very" ${p.activity==="very"?"selected":""}>Very physical work / training</option><option value="none" ${p.activity==="none"?"selected":""}>No activity factor</option></select></div></div><button class="primary">Save profile and calculate estimates</button></form>`}
+function nutrientInputs(vals={}){return N.filter(n=>!["energy","protein","carbs","fat"].includes(n.key)).map(n=>`<div class="field"><label>${esc(n.label)} (${esc(n.unit)} per serving)</label><input type="number" min="0" step="any" name="nut_${n.key}" value="${vals[n.key]??""}" placeholder="Not reported"></div>`).join("")}
+function readManualNutrients(form){const o={};for(const n of N){let field;if(n.key==="energy")field=form.elements.calories;else if(["protein","carbs","fat"].includes(n.key))field=form.elements[n.key];else field=form.elements["nut_"+n.key];const v=field?.value;o[n.key]=v===""||v==null?null:Number(v)}if(o.carbs!=null&&o.fiber!=null)o.netCarbs=Math.max(0,o.carbs-o.fiber);return o}
+function fdcKey(){return String(read(KEYS.fdcKey,"DEMO_KEY")||"DEMO_KEY").trim()}
+function foodTargets(){const p=profile(),t=p?.targets||(p?calcTargets(p):{});const targets={...DV,energy:t.kcal??2000,protein:t.protein??DV.protein,carbs:t.carbs??DV.carbs,fat:t.fat??DV.fat};if(Number.isFinite(targets.carbs)&&Number.isFinite(targets.fiber))targets.netCarbs=Math.max(0,targets.carbs-targets.fiber);return targets}
+function dailyTotals(items){
+const result={};
+for(const n of N){
+const vals=items.map(x=>x.nutrients?.[n.key]).filter(Number.isFinite);
+result[n.key]=vals.length?vals.reduce((a,b)=>a+b,0):null;
+}
+return result;
+}
+function ringMarkup(label,value,unit,pct,color){const safePct=Math.max(0,Math.min(100,pct));return `<div class="energy-ring-wrap"><div class="energy-ring" style="--ring-pct:${safePct}%;--ring-color:${color}"><div class="energy-ring-center">${Number.isFinite(value)?Math.round(value):"—"}<small>${esc(unit)}</small></div></div><div class="energy-ring-label">${esc(label)}</div></div>`}
+function energySummary(consumed,target,expenditure,items){const remaining=target-consumed,targetPct=target>0?consumed/target*100:0,remainPct=target>0?Math.max(0,remaining/target*100):0,expPct=target>0?expenditure/target*100:100,targets=foodTargets();const rows=[["Energy","energy",consumed,targets.energy,"kcal","#ff8a67"],["Protein","protein",null,targets.protein,"g","#62d591"],["Net Carbs","netCarbs",null,targets.netCarbs,"g","#42c9d4"],["Fat","fat",null,targets.fat,"g","#bd78d0"]];return `<section class="energy-summary"><div><h2>Energy Summary</h2><div class="energy-rings">${ringMarkup("Consumed",items.length&&items.every(x=>!Number.isFinite(x.nutrients?.energy))?null:consumed,"kcal",targetPct,"#62d591")}${ringMarkup("Expenditure",expenditure,"kcal",expPct,"#db78c4")}${ringMarkup("Remaining",items.some(x=>!Number.isFinite(x.nutrients?.energy))?null:remaining,"kcal",items.some(x=>!Number.isFinite(x.nutrients?.energy))?0:remainPct,"#ff8a67")}</div></div><div class="energy-targets"><h2>Targets</h2>${rows.map(([label,key,initial,targetValue,unit,color])=>{const values=items.map(item=>item.nutrients?.[key]).filter(Number.isFinite);
+const amount=values.reduce((a,b)=>a+b,0);
+const available=values.length>0||items.length===0;
+const partial=values.length>0&&values.length<items.length;
+const pct=targetValue>0&&available?Math.round(amount/targetValue*100):null;return `<div class="target-line"><div class="target-line-head"><span>${label} ${available?amount.toFixed(key==="energy"?0:1):"—"}${partial?"*":""} / ${targetValue} ${unit}</span><span>${pct===null?"—":pct+"%"}</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,pct)}%;background:${color}"></div></div></div>`}).join("")}</div></section>`}
+function nutrientSection(group,totals,targets,items=[]){const rows=N.filter(n=>n.group===group);return `<details class="nutrient-group"><summary>${esc(group)} — detailed nutrients</summary>${rows.map(n=>{const v=totals[n.key],target=targets[n.key],known=Number.isFinite(v),pct=known&&Number.isFinite(target)&&target>0?Math.round(v/target*100):null,display=known?`${v.toFixed(n.unit==="kcal"||n.unit==="µg"?0:1)} ${n.unit}`:"Not reported";return `<div class="nutrient-row"><span>${esc(n.label)}</span><span>${display}${known&&items.some(x=>!Number.isFinite(x.nutrients?.[n.key]))?"*":""}${Number.isFinite(target)?" / "+formatFood(target)+" "+n.unit:""}</span><div class="nutrient-meter">${pct==null?"":`<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,pct)}%"></div></div>`}</div><span>${pct==null?"":pct+"%"}</span></div>`}).join("")}</details>`}
+function targetsCard(p,targets){return `<section class="card" style="margin-top:12px"><h2>Macro targets</h2><form id="targets-form"><div class="form-grid">${[["kcal","Energy (kcal)"],["protein","Protein (g)"],["carbs","Carbs (g)"],["fat","Fat (g)"]].map(([n,l])=>`<div class="field"><label>${l}</label><input name="${n}" type="number" min="0" step="1" value="${esc(p.targets?.[n]??targets[n==="kcal"?"energy":n])}" required></div>`).join("")}</div><button class="small">Save targets</button></form><small>Macro targets are based on your profile. Other nutrients use general reference values where available. These are not individualized medical recommendations.</small></section>`}
+function nutritionPage(){
+ const p=profile();if(!p)return `<section class="welcome"><p class="eyebrow">Nutrition</p><h1>Set up nutrition tracking</h1><p>Enter your details to create editable daily estimates.</p></section>${profileForm()}`;
+ const day=selectedDate,all=foods().filter(x=>x.date===day),totals=dailyTotals(all),targets=foodTargets(),water=Number(read(KEYS.water,{})[day]||0),waterTarget=Number(p.waterTarget||64),meals=["Uncategorized","Breakfast","Lunch","Dinner","Snacks"],groups=[...new Set(N.map(n=>n.group))],energy=totals.energy||0,expenditure=Number(p.targets?.tdee||calcTargets(p).tdee);
+ const energyMarkup=energySummary(energy,Number(targets.energy||2000),expenditure,all),macroTargets=targetsCard(p,targets);
+ const servingGrams=Number(pendingProduct?.servingGrams||pendingProduct?.defaultGrams||pendingProduct?.basisG||100);
+ const servingKnown=Boolean(pendingProduct?.servingKnown);
+ const preview=pendingProduct?`<section class="card" id="product-preview" style="margin-top:10px"><h3>Add food: ${esc(pendingProduct.name)}</h3><p>${esc(pendingProduct.brand||"")} · Source: ${esc(pendingProduct.source||"")} · Barcode: ${esc(displayBarcode(pendingProduct.code))}</p><p class="muted">${esc(pendingProduct.servingLabel||"")} ${pendingProduct.volumeOnly?"Volume-only serving detected. Use manual entry with the package nutrition label.":servingKnown?"Serving size from product data. Verify against the package.":"Serving size unknown. Enter the weight in grams shown on the package."}</p><div class="form-grid"><div class="field"><label>Serving size (g)</label><input id="serving-size-grams" type="number" min=".1" step="any" value="${servingKnown?esc(servingGrams):""}" placeholder="Enter grams"></div><div class="field"><label>How many servings?</label><input id="servings-eaten" type="number" min=".01" step="any" value="1"></div><div class="field"><label>Meal</label><select id="food-meal">${meals.map(m=>`<option>${m}</option>`).join("")}</select></div></div><p class="muted">Total amount: <span id="total-serving-grams">—</span> g</p><div id="live-nutrition" class="live-nutrition"></div><button class="primary" data-action="add-pending-food" ${pendingProduct.volumeOnly?"disabled":""}>Add to diary</button><button data-action="clear-pending">Cancel</button></section>`:"";
+ const nutrientKeys=["energy","protein","carbs","netCarbs","fat","fiber","sugars","addedSugars","sodium","cholesterol","potassium","calcium","iron","vitC","vitD"];
+ return `<section class="welcome"><p class="eyebrow">Nutrition diary</p><h1>Daily nutrition</h1><p>Barcode lookup, food search, detailed nutrients, macros, and water.</p></section>
+ ${energyMarkup}
+ ${all.some(x=>!Number.isFinite(x.nutrients?.energy))?`<p class="warning">Some foods lack calorie data. Consumed calories are incomplete.</p>`:""}<p class="muted">* Partial totals include only reported values. Missing nutrient data is not counted as zero.</p>
+ ${macroTargets}
+ <section class="card"><div class="plan-actions"><button data-action="food-prev">← Previous day</button><strong>${esc(day)}</strong><button data-action="food-next">Next day →</button><button data-action="food-today">Today</button></div><div class="plan-actions"><button class="primary" data-action="open-scanner">📷 Scan barcode</button><button data-action="manual-barcode">Enter barcode</button></div><div id="scanner-panel" hidden><video id="scanner-video" playsinline muted></video><p id="scanner-status" class="muted">Point the camera at the product barcode.</p><button class="small danger" data-action="stop-scanner">Stop camera</button></div><div class="food-search"><input id="food-search" placeholder="Search food name or brand"><button class="primary" data-action="search-food">Search databases</button></div><p class="muted" style="margin-top:8px">Search checks Open Food Facts and USDA FoodData Central. Coverage and nutrients vary by product.</p><div id="food-results" class="food-results"></div>${preview}</section>
+ <section class="chart-card"><h2>Daily nutrient totals</h2><p>Rows show consumed / target when a reference target is available. Total sugars has no target defined here. Missing nutrient data is not treated as zero.</p>${nutrientKeys.map(k=>{const n=N.find(x=>x.key===k),v=totals[k],target=targets[k],known=Number.isFinite(v),hasTarget=Number.isFinite(target)&&target>0,pct=known&&hasTarget?Math.round(v/target*100):null,unit=n.unit,fmt=x=>Number(x).toLocaleString(undefined,{maximumFractionDigits:unit==="kcal"||unit==="µg"?0:1});let valueText;if(known)valueText=hasTarget?`${fmt(v)} / ${fmt(target)} ${unit}`:`${fmt(v)} ${unit} / No target`;else valueText=hasTarget?`Not reported / ${fmt(target)} ${unit}`:"Not reported / No target";return `<div class="progress-row"><div class="progress-label"><span>${esc(n.label)}</span><span>${valueText}${known&&all.some(x=>!Number.isFinite(x.nutrients?.[k]))?"*":""}</span><div class="progress-track">${pct==null?"":`<div class="progress-fill" style="width:${Math.min(100,pct)}%"></div>`}</div><span class="progress-percent">${pct==null?"":pct+"%"}</span></div></div>`}).join("")}<p>Estimated baseline expenditure ${expenditure} kcal/day. Exercise calories are not added.</p></section>
+ ${groups.map(g=>nutrientSection(g,totals,targets,all)).join("")}
+ <section class="card"><h2>Water</h2><p>${water} / ${waterTarget} fl oz</p><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,water/waterTarget*100)}%"></div></div><div class="water-buttons" style="margin-top:9px"><button class="small primary" data-action="water-add" data-oz="8">+ 8 oz</button><button class="small" data-action="water-add" data-oz="16">+ 16 oz</button><button class="small" data-action="water-clear">Reset day</button><button class="small" data-action="water-target">Set target</button></div></section>
+ ${meals.map(meal=>{const items=all.filter(x=>x.meal===meal);return `<section class="meal-list" style="margin-top:10px"><div class="meal-heading"><strong>${esc(meal)}</strong><span>${items.length&&!items.some(x=>Number.isFinite(x.nutrients?.energy))?"Unknown":items.reduce((s,x)=>s+(Number.isFinite(x.nutrients?.energy)?x.nutrients.energy:0),0).toFixed(0)+" kcal"+(items.some(x=>!Number.isFinite(x.nutrients?.energy))?"*":"")}</span></div>${items.length?items.map(x=>`<article class="food-card"><div><strong>${esc(x.name)}</strong><div class="food-meta">${esc(x.amount||"")} · ${x.nutrients?.energy==null?"Energy not reported":Number(x.nutrients.energy).toFixed(0)+" kcal"} · P ${x.nutrients?.protein==null?"—":Number(x.nutrients.protein).toFixed(1)+"g"} · C ${x.nutrients?.carbs==null?"—":Number(x.nutrients.carbs).toFixed(1)+"g"} · F ${x.nutrients?.fat==null?"—":Number(x.nutrients.fat).toFixed(1)+"g"} · ${esc(x.source||"Manual")}${x.barcode?` · Barcode: ${esc(displayBarcode(x.barcode))}`:""}</div></div><button class="small danger" data-action="delete-food" data-id="${esc(x.id)}">Delete</button></article>`).join(""):`<div class="empty">No foods logged</div>`}</section>`}).join("")}
+ <section class="card" style="margin-top:12px">
+  <h2>Manual food entry</h2>
+  <p>Enter nutrition values for one serving. Leave unknown values blank.</p>
+  <form id="manual-food">
+   <div class="form-grid">
+    <div class="field"><label>Food name</label><input name="name" required></div>
+    <div class="field"><label>Meal</label><select name="meal">${meals.map(m=>`<option>${m}</option>`).join("")}</select></div>
+    <div class="field"><label>Serving amount</label><input name="servingAmount" type="number" min="0.01" step="any" placeholder="e.g. 1" required></div>
+    <div class="field"><label>Serving unit</label><select name="servingUnit" required>
+     <option value="g">g</option><option value="kg">kg</option><option value="oz">oz</option><option value="lb">lb</option>
+     <option value="tsp">tsp</option><option value="tbsp">tbsp</option><option value="cup">cup</option><option value="ml">ml</option>
+     <option value="fl oz">fl oz</option><option value="piece">piece</option><option value="serving">serving</option>
+    </select></div>
+    <div class="field"><label>Number of servings consumed</label>
+<input name="servingCount" type="number" min="0.01" step="any" value="1" required></div>
+<div class="field"><label>Calories per serving (kcal)</label><input name="calories" type="number" min="0" step="any" required></div>
+    <div class="field"><label>Protein per serving (g)</label><input name="protein" type="number" min="0" step="any" placeholder="Not reported"></div>
+    <div class="field"><label>Carbs per serving (g)</label><input name="carbs" type="number" min="0" step="any" placeholder="Not reported"></div>
+    <div class="field"><label>Fat per serving (g)</label><input name="fat" type="number" min="0" step="any" placeholder="Not reported"></div>
+   </div>
+   <details><summary>Optional detailed nutrition per serving</summary><p>Leave unavailable nutrients blank so they remain “Not reported.”</p><div class="form-grid">${nutrientInputs()}</div></details>
+   <div id="manual-preview" class="live-nutrition"></div><button class="primary">Add food</button>
+  </form>
+ </section>`
+}
+function weightChart(){const end=parseDate(localDate()),start=new Date(end);start.setDate(start.getDate()-(ranges[chartRange]||7)+1);const rows=weights().filter(x=>{const d=parseDate(x.date);return d&&d>=start&&d<=end}).sort((a,b)=>a.date.localeCompare(b.date));if(!rows.length)return `<div class="empty">No weigh-ins in this range.</div>`;const W=700,H=230,L=55,R=15,T=18,B=38,vals=rows.map(x=>Number(x.weight)),lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max((hi-lo)*.15,.5),low=lo-pad,high=hi+pad,X=i=>{
+const dayNumber=s=>{
+const [y,m,d]=s.split("-").map(Number);
+return Date.UTC(y,m-1,d)/86400000;
+};
+const first=dayNumber(rows[0].date);
+const last=dayNumber(rows.at(-1).date);
+return first===last?W/2:L+(dayNumber(rows[i].date)-first)*(W-L-R)/(last-first);
+},Y=v=>T+(high-v)*(H-T-B)/(high-low);let grid="";for(let i=0;i<4;i++){const v=high-(high-low)*i/3,y=Y(v);grid+=`<line class="chart-grid" x1="${L}" y1="${y}" x2="${W-R}" y2="${y}"></line><text class="chart-label" x="${L-6}" y="${y+4}" text-anchor="end">${v.toFixed(1)}</text>`}return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body-weight progress for ${rangeNames[chartRange]}">${grid}${rows.length>1?`<polyline class="chart-line" points="${rows.map((x,i)=>`${X(i)},${Y(Number(x.weight))}`).join(" ")}"></polyline>`:""}${rows.map((x,i)=>`<circle class="chart-point" cx="${X(i)}" cy="${Y(Number(x.weight))}" r="5"><title>${esc(x.date)}: ${esc(x.weight)} lb</title></circle>`).join("")}<text class="chart-label" x="${L}" y="${H-10}">${esc(rows[0].date.slice(5))}</text><text class="chart-label" x="${W-R}" y="${H-10}" text-anchor="end">${esc(rows.at(-1).date.slice(5))}</text></svg><p>${rows.length} weigh-in(s) · latest ${esc(rows.at(-1).weight)} lb on ${esc(rows.at(-1).date)}</p>`}
+function progressPage(){return `<section class="welcome"><p class="eyebrow">Progress</p><h1>Your progress, over time</h1></section><div class="stats-grid"><section class="stat-card">Workouts logged<div class="stat-value">${workouts().length}</div></section><section class="stat-card">Body-weight entries<div class="stat-value">${weights().length}</div></section></div><section class="chart-card"><h2>Body-weight progress</h2><div class="range-tabs">${Object.entries(rangeNames).map(([k,v])=>`<button class="small" data-action="range" data-range="${k}" aria-pressed="${chartRange===k}">${v}</button>`).join("")}</div><div class="chart-wrap">${weightChart()}</div></section>`}
+function recordsPage(){const map=new Map();workouts().forEach(w=>(w.exercises||[]).forEach(e=>(e.sets||[]).forEach(s=>{if(!s.done||!Number.isFinite(Number(s.weight))||Number(s.weight)<=0||Number(s.reps)<1||!Number.isFinite(Number(s.reps)))return;const k=String(e.name||"").trim().toLowerCase(),old=map.get(k);if(!old||Number(s.weight)>old.weight)map.set(k,{name:e.name,weight:Number(s.weight),date:w.date})})));const rows=[...map.values()];return `<section class="welcome"><p class="eyebrow">Records</p><h1>Heaviest completed sets</h1></section>${rows.length?rows.map(x=>`<article class="history-item"><h3>${esc(x.name)}</h3><p>${x.weight} lb · ${esc(x.date)}</p></article>`).join(""):`<div class="empty">No completed weighted sets yet.</div>`}`}
+function settingsPage(){return `<section class="welcome"><p class="eyebrow">Settings</p><h1>Settings</h1><p>App data is stored locally in this browser.</p></section><form id="prefs-form"><div class="question-list">${questionMarkup(pref()||{})}</div><button class="primary" style="margin-top:12px">Save workout preferences</button></form><section style="margin-top:14px">${profileForm()}</section><section class="card" style="margin-top:12px"><h2>USDA FoodData Central</h2><p>Barcode and name lookup can use USDA branded-food records. The demo key has low limits. You may use your own FoodData Central key; it will be saved in this browser’s local storage. Don’t enter a private key on a shared device.</p><form id="fdc-form"><div class="field"><label>Optional USDA API key</label><input name="apiKey" value="${esc(read(KEYS.fdcKey,""))}" placeholder="Blank uses limited DEMO_KEY"></div><button class="small">Save USDA key</button><button type="button" class="small" data-action="clear-fdc-key">Use demo key</button></form></section><section class="card" style="margin-top:12px"><h2>Local data</h2><p>Workouts, nutrition, profile, water and body weight are saved in this browser; they are not synced between devices.</p></section>`}
+function showPage(key,force=false){if(!pref())return showSetup();
+document.querySelector(".sidebar").style.removeProperty("display");
+document.querySelector(".bottom-nav").style.removeProperty("display");
+if(!force&&activePage===key)return;if(!force&&activePage==="workouts"&&dirty&&!confirm("Leave and discard unsaved workout changes?"))return;stopScanner();foodRequest++;activePage=key;editId=null;dirty=false;document.querySelectorAll(".nav-button").forEach(b=>b.dataset.page===key?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));const main=document.querySelector("#main-content");main.innerHTML=key==="dashboard"?dashboard():key==="plan"?planPage():key==="workouts"?workoutPage():key==="nutrition"?nutritionPage():key==="progress"?progressPage():key==="records"?recordsPage():settingsPage();document.title=`${pages[key][0]} — FORGE`;window.scrollTo(0,0)}
+function showSetup(){activePage=null;document.querySelector(".sidebar").style.display="none";document.querySelector(".bottom-nav").style.display="none";document.querySelector("#main-content").innerHTML=setupMarkup()}
+function startPlanned(id,date){
+const existing=workouts().find(w=>w.date===date&&w.planDayId===id);
+if(existing)return editWorkout(existing.id);
+const d=plan()?.days?.find(x=>x.id===id);if(!d)return notify("Planned workout not found.");showPage("workouts",true);const f=document.querySelector("#workout-form");f.elements.workoutName.value=d.name;f.elements.workoutDate.value=date;
+f.elements.bodyWeight.value=weightAt(date);
+f.elements.planDayId.value=d.id;document.querySelector("#exercise-list").innerHTML=d.exercises.flatMap(g=>(g.exercises||[]).map(e=>exerciseCard({name:e.name,sets:[{},{},{}]}))).join("");dirty=true}
+function editWorkout(id){const w=workouts().find(x=>x.id===id);if(!w)return;showPage("workouts",true);editId=id;const f=document.querySelector("#workout-form");f.elements.workoutName.value=w.name||"";f.elements.workoutDate.value=w.date||localDate();f.elements.planDayId.value=w.planDayId||"";f.elements.bodyWeight.value=weightAt(w.date);document.querySelector("#exercise-list").innerHTML=(w.exercises?.length?w.exercises:[{}]).map(exerciseCard).join("");document.querySelector("#save-workout").textContent="Update workout";document.querySelector("#cancel-edit").hidden=false}
+function cleanCode(code){return String(code||"").replace(/\D/g,"")}
+function displayBarcode(code){const digits=cleanCode(code);if(!digits)return "Barcode not listed";return digits.length===11?digits.padStart(12,"0"):digits}
+function validUpc(code){
+if(!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code))return false;
+if(/^0+$/.test(code))return false;
+const digits=code.slice(0,-1).split("").reverse().map(Number);
+const sum=digits.reduce((s,d,i)=>s+d*(i%2===0?3:1),0);
+return(10-sum%10)%10===Number(code.at(-1));
+}
+function emptyNutrients(){return Object.fromEntries(N.map(n=>[n.key,null]))}
+const OFFKEY={energy:["energy-kcal_100g"],alcohol:["alcohol_100g"],caffeine:["caffeine_100g"],oxalate:["oxalic-acid_100g"],phytate:["phytic-acid_100g"],water:["water_100g"],carbs:["carbohydrates_100g"],fiber:["fiber_100g"],insolubleFiber:["insoluble-fiber_100g"],solubleFiber:["soluble-fiber_100g"],starch:["starch_100g"],sugars:["sugars_100g"],addedSugars:["added-sugars_100g"],fat:["fat_100g"],monounsaturated:["monounsaturated-fat_100g"],polyunsaturated:["polyunsaturated-fat_100g"],omega3:["omega-3-fat_100g"],ala:["alpha-linolenic-acid_100g"],dha:["dha_100g"],epa:["epa_100g"],omega6:["omega-6-fat_100g"],aa:["arachidonic-acid_100g"],la:["linoleic-acid_100g"],saturated:["saturated-fat_100g"],transFat:["trans-fat_100g"],cholesterol:["cholesterol_100g"],protein:["proteins_100g"],calcium:["calcium_100g"],copper:["copper_100g"],iron:["iron_100g"],magnesium:["magnesium_100g"],manganese:["manganese_100g"],phosphorus:["phosphorus_100g"],potassium:["potassium_100g"],selenium:["selenium_100g"],sodium:["sodium_100g"],zinc:["zinc_100g"],vitA:["vitamin-a_100g"],vitC:["vitamin-c_100g"],vitD:["vitamin-d_100g"],vitE:["vitamin-e_100g"],vitK:["vitamin-k_100g"],b1:["vitamin-b1_100g"],b2:["vitamin-b2_100g"],b3:["vitamin-pp_100g","vitamin-b3_100g"],b5:["pantothenic-acid_100g"],b6:["vitamin-b6_100g"],b12:["vitamin-b12_100g"],folate:["folates_100g"]};
+const USDA_NAMES={energy:["energy"],alcohol:["alcohol, ethyl"],caffeine:["caffeine"],water:["water"],carbs:["carbohydrate, by difference"],fiber:["fiber, total dietary"],insolubleFiber:["insoluble fiber"],solubleFiber:["soluble fiber"],starch:["starch"],sugars:["sugars, total including nlea"],addedSugars:["sugars, added"],fat:["total lipid (fat)"],monounsaturated:["fatty acids, total monounsaturated"],polyunsaturated:["fatty acids, total polyunsaturated"],omega3:["fatty acids, total n-3"],ala:["18:3 n-3 c,c,c (ala)"],dha:["22:6 n-3 (dha)"],epa:["20:5 n-3 (epa)"],omega6:["fatty acids, total n-6"],aa:["20:4 n-6"],la:["18:2 n-6 c,c"],saturated:["fatty acids, total saturated"],transFat:["fatty acids, total trans"],cholesterol:["cholesterol"],protein:["protein"],calcium:["calcium, ca"],copper:["copper, cu"],iron:["iron, fe"],magnesium:["magnesium, mg"],manganese:["manganese, mn"],phosphorus:["phosphorus, p"],potassium:["potassium, k"],selenium:["selenium, se"],sodium:["sodium, na"],zinc:["zinc, zn"],vitA:["vitamin a, rae"],vitC:["vitamin c, total ascorbic acid"],vitD:["vitamin d (d2 + d3)"],vitE:["vitamin e (alpha-tocopherol)"],vitK:["vitamin k (phylloquinone)"],b1:["thiamin"],b2:["riboflavin"],b3:["niacin"],b5:["pantothenic acid"],b6:["vitamin b-6"],b12:["vitamin b-12"],folate:["folate, total"]}
+function unitToTarget(value,unit,target){
+if(value===null||value===undefined||String(value).trim()==="")return null;
+const v=Number(value);
+if(!Number.isFinite(v)||v<0)return null;
+const clean=u=>String(u||"").trim().toLowerCase()
+.replace(/[µμ]/g,"u").replace("mcg","ug");
+const from=clean(unit),to=clean(target);
+if(from===to)return v;
+if(to==="kcal"&&from==="kj")return v/4.184;
+const scale={kg:1000,g:1,mg:.001,ug:.000001};
+if(Object.hasOwn(scale,from)&&Object.hasOwn(scale,to)){
+return v*scale[from]/scale[to];
+}
+return null;
+}
+function toGrams(value,unit){
+const n=Number(value);
+const u=String(unit||"").toLowerCase().trim();
+if(!Number.isFinite(n)||n<=0)return null;
+const factors={
+g:1,gram:1,grams:1,grm:1,
+kg:1000,kilogram:1000,kilograms:1000,
+mg:.001,oz:28.349523125,ounce:28.349523125,
+ounces:28.349523125,lb:453.59237,lbs:453.59237
+};
+return Object.hasOwn(factors,u)?n*factors[u]:null;
+}
+function parseServingGrams(text){
+const s=String(text||"").replace(/(\d),(\d)/g,"$1.$2")
+.replace(/\d+(?:\.\d+)?\s*fl\.?\s*oz\.?/gi,"");
+const matches=[...s.matchAll(/(\d+(?:\.\d+)?)\s*(kg|grams?|g|ounces?|oz|lbs?)\b/ig)];
+const m=matches.find(x=>/^(kg|grams?|g)$/i.test(x[2]))||matches[0];
+if(!m)return null;
+const before=s.slice(0,m.index);
+if(/\/\s*$/.test(before))return null;
+return toGrams(m[1],m[2]);
+}
+function normalizeOFF(product){
+const raw=product?.nutriments||{};
+const nutrients=emptyNutrients();
+for(const n of N){
+for(const k of OFFKEY[n.key]||[]){
+const v=raw[k];
+if(v===null||v===undefined||String(v).trim()==="")continue;
+const unit=n.key==="energy"?"kcal":"g";
+const normalized=unitToTarget(v,unit,n.unit);
+if(normalized!==null){
+nutrients[n.key]=normalized;
+break;
+}
+}
+}
+if(nutrients.energy===null){
+nutrients.energy=unitToTarget(raw["energy-kj_100g"]??raw.energy_100g,"kj","kcal");
+}
+const label=String(product.serving_size||"");
+const unit=String(product.serving_quantity_unit||"").toLowerCase();
+const isVolume=/\b(?:ml|cl|litres?|liters?|fl\.?\s*oz)\b/i.test(label)||
+["ml","cl","l"].includes(unit);
+const grams=parseServingGrams(label)||
+(!isVolume?toGrams(product.serving_quantity,unit||"g"):null);
+const country=product.countries_tags||[];
+const us=Array.isArray(country)&&country.includes("en:united-states");
+if(us&&nutrients.carbs!==null&&nutrients.fiber!==null){
+nutrients.netCarbs=Math.max(0,nutrients.carbs-nutrients.fiber);
+}
+return{
+name:product.product_name||product.product_name_en||"Unnamed product",
+brand:product.brands||"",code:product.code||"",
+source:"Open Food Facts",nutrients,basisG:100,
+servingGrams:grams,defaultGrams:grams,
+servingKnown:Boolean(grams),servingLabel:label,
+volumeOnly:isVolume&&!grams,
+netCarbPolicy:us?"subtractFiber":"unknown"
+};
+}
+function normalizeUSDA(food){
+const nutrients=emptyNutrients();
+const list=Array.isArray(food.foodNutrients)?food.foodNutrients:[];
+for(const n of N){
+const aliases=[...(USDA_NAMES[n.key]||[])];
+if(n.key==="sugars")aliases.push("sugars, total","total sugars");
+if(n.key==="vitD")aliases.push("vitamin d (d2 + d3), international units");
+const candidates=list.filter(x=>{
+const name=String(x.nutrient?.name||x.nutrientName||"").toLowerCase().trim();
+return aliases.some(a=>name===a||name.startsWith(a+" "));
+});
+candidates.sort((a,b)=>{
+const score=x=>String(x.nutrient?.unitName||x.unitName||"").toLowerCase()==="kcal"?1:0;
+return score(b)-score(a);
+});
+for(const item of candidates){
+const v=item.amount??item.value;
+const u=item.nutrient?.unitName||item.unitName;
+const converted=unitToTarget(v,u,n.unit);
+if(converted!==null){
+nutrients[n.key]=converted;
+break;
+}
+}
+}
+if(nutrients.carbs!==null&&nutrients.fiber!==null){
+nutrients.netCarbs=Math.max(0,nutrients.carbs-nutrients.fiber);
+}
+const size=Number(food.servingSize);
+const unit=String(food.servingSizeUnit||"").toLowerCase();
+const label=food.householdServingFullText||
+(size>0?`${size} ${unit}`:"");
+const grams=toGrams(size,unit)||parseServingGrams(label);
+return{
+name:food.description||food.lowercaseDescription||"USDA food",
+brand:food.brandName||food.brandOwner||"",
+code:food.gtinUpc||"",source:"USDA FoodData Central",
+nutrients,basisG:100,servingGrams:grams,defaultGrams:grams,
+servingKnown:Boolean(grams),servingLabel:label,
+volumeOnly:!grams&&/^(ml|l|fl oz|cup|tsp|tbsp)$/.test(unit),
+netCarbPolicy:"subtractFiber"
+};
+}
+async function offBarcode(code){
+const fields="code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,countries_tags";
+return fetchWithTimeout(
+`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`
+).then(async r=>{
+if(r.status===404)return null;
+if(!r.ok)throw Error("Open Food Facts HTTP "+r.status);
+const d=await r.json();
+if(!d.product||d.status===0||d.status==="failure")return null;
+const p=normalizeOFF(d.product);
+if(p.code&&barcodeIdentity(p.code)!==barcodeIdentity(code))return null;
+if(!p.code)p.code=code;
+return p;
+});
+}
+async function fdcSearch(q,pageSize=10){const key=fdcKey()||"DEMO_KEY",r=await fetchWithTimeout(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(q)}&dataType=Branded&pageSize=${pageSize}`);if(!r.ok)throw Error(r.status===429?"USDA rate limit reached. Try later or add an API key in Settings.":"USDA lookup unavailable");return(await r.json()).foods||[]}
+async function lookupBarcode(raw){
+const original=String(raw||"").trim();
+if(!/^[\d\s-]+$/.test(original)){
+return notify("Enter only barcode digits.");
+}
+let code=cleanCode(original);
+if(code.length===11)code="0"+code;
+if(!validUpc(code)){
+return notify("Invalid barcode. Check all digits, including the check digit.");
+}
+stopScanner();
+const request=++foodRequest;
+const day=selectedDate;
+const current=()=>request===foodRequest&&activePage==="nutrition"&&selectedDate===day;
+const variants=barcodeVariants(code);
+const errors=new Set();
+notify("Checking barcode "+code+"…");
+return (async()=>{
+for(const variant of variants){
+if(!current())return;
+const result=await Promise.allSettled([
+offBarcode(variant),
+fdcSearch(variant,50)
+]);
+if(!current())return;
+const off=result[0],usda=result[1];
+if(off.status==="fulfilled"&&off.value){
+return selectProduct(off.value);
+}
+if(off.status==="rejected")errors.add(off.reason.message);
+if(usda.status==="fulfilled"){
+const exact=usda.value.find(f=>
+barcodeIdentity(f.gtinUpc)===barcodeIdentity(code));
+if(exact)return selectProduct(normalizeUSDA(exact));
+}else errors.add(usda.reason.message);
+if(result.every(x=>x.status==="rejected"))break;
+}
+if(!current())return;
+const box=document.querySelector("#food-results");
+const message=errors.size?
+"Lookup incomplete: "+[...errors].join(" · ")+". Try name search or manual entry.":
+"No exact barcode match found. Search by name or enter manually.";
+if(box)box.textContent=message;
+notify(message);
+})();
+}
+function selectProduct(product){
+pendingProduct=product;
+showPage("nutrition",true);
+const preview=document.getElementById("product-preview");
+if(preview){
+preview.scrollIntoView({behavior:"smooth",block:"center"});
+}
+updateFoodPreview();
+notify("Check the serving and nutrition information before adding.");
+}
+async function searchFoods(){
+const q=document.querySelector("#food-search")?.value.trim();
+const box=document.querySelector("#food-results");
+if(!q||!box)return notify("Enter a food name or brand.");
+const request=++foodRequest;
+window.lastFoodResults=[];
+box.textContent="Searching both food databases…";
+const fields="code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,countries_tags";
+const off=fetchWithTimeout(
+`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10&fields=${fields}`
+).then(async r=>{
+if(!r.ok)throw Error("Open Food Facts HTTP "+r.status);
+const d=await r.json();
+return(d.products||[]).filter(x=>x.product_name||x.product_name_en).map(normalizeOFF);
+});
+return Promise.allSettled([off,fdcSearch(q,15).then(rows=>rows.map(normalizeUSDA))])
+.then(result=>{
+if(request!==foodRequest||!box.isConnected)return;
+const errors=result.filter(x=>x.status==="rejected").map(x=>x.reason.message);
+const seen=new Set();
+const products=result.filter(x=>x.status==="fulfilled").flatMap(x=>x.value)
+.filter(p=>{
+const id=p.source+"|"+(p.code?barcodeIdentity(p.code):p.name+"|"+p.brand);
+if(seen.has(id))return false;
+seen.add(id);
+return true;
+}).sort((a,b)=>{
+const score=p=>p.name.toLowerCase()===q.toLowerCase()?5:
+p.name.toLowerCase().includes(q.toLowerCase())?2:0;
+return score(b)-score(a);
+}).slice(0,22);
+window.lastFoodResults=products;
+box.innerHTML=(errors.length?`<p class="muted">${esc(errors.join(" · "))}</p>`:"")+
+(products.length?products.map((p,i)=>{
+const grams=p.servingGrams;
+const kcal=p.nutrients.energy;
+const energy=kcal===null?"Energy not reported":
+p.volumeOnly?"Check package nutrition basis":
+grams?`${formatFood(kcal*grams/100)} kcal / serving`:
+`${formatFood(kcal)} kcal / 100 g`;
+return `<article class="food-card"><div>
+<strong>${esc(p.name)}</strong>
+<div class="food-meta">${esc(p.brand)} · ${esc(p.source)}</div>
+<div class="food-meta">Barcode: ${esc(displayBarcode(p.code))}</div>
+<div class="food-meta">Serving: ${esc(p.servingLabel||(grams?grams+" g":"Not listed"))}</div>
+<div class="food-meta">${esc(energy)}</div>
+</div><button class="small primary" data-action="choose-product" data-index="${i}">Select</button></article>`;
+}).join(""):`<div class="empty">${errors.length?"Search incomplete.":"No matching products."} Try another name or manual entry.</div>`);
+});
+}
+function stopScanner(){
+scannerGeneration++;
+try{scannerControls?.stop()}catch{}
+scannerControls=null;
+const v=document.querySelector("#scanner-video");
+if(v?.srcObject){
+v.srcObject.getTracks().forEach(t=>t.stop());
+v.srcObject=null;
+}
+const panel=document.querySelector("#scanner-panel");
+if(panel)panel.hidden=true;
+}
+
+async function startScanner(){
+stopScanner();
+const generation=scannerGeneration;
+const panel=document.querySelector("#scanner-panel");
+const video=document.querySelector("#scanner-video");
+const status=document.querySelector("#scanner-status");
+if(!panel||!video||!status)return;
+panel.hidden=false;
+if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+status.textContent="Camera unavailable. Use HTTPS or enter the barcode manually.";
+return;
+}
+if(!window.ZXingBrowser?.BrowserMultiFormatReader){
+status.textContent="Scanner library unavailable. Enter the barcode manually.";
+return;
+}
+try{
+status.textContent="Starting camera…";
+const reader=new ZXingBrowser.BrowserMultiFormatReader();
+let found=false;
+const controls=await reader.decodeFromVideoDevice(undefined,video,result=>{
+if(!result||found||generation!==scannerGeneration)return;
+let code=String(result.getText()).trim();
+if(!/^\d+$/.test(code))return;
+if(code.length===11)code="0"+code;
+if(!validUpc(code)){
+status.textContent="Barcode not recognized. Try another angle or enter manually.";
+return;
+}
+found=true;
+lookupBarcode(code);
+});
+if(generation!==scannerGeneration||!video.isConnected){
+controls.stop();
+return;
+}
+scannerControls=controls;
+status.textContent="Hold the barcode steady in view.";
+}catch(error){
+if(generation===scannerGeneration){
+status.textContent="Could not start camera. Check permission or enter manually.";
+}
+}
+}
+function formValues(form){return Object.fromEntries(new FormData(form).entries())}
+function saveProfile(form){const raw=formValues(form),p={age:Number(raw.age),sex:raw.sex,heightFt:Number(raw.heightFt),heightIn:Number(raw.heightIn),currentLb:Number(raw.currentLb),goalLb:Number(raw.goalLb),weeklyRate:Number(raw.weeklyRate),activity:raw.activity,waterTarget:Number(profile()?.waterTarget)||64};if(!p.sex||!p.activity||p.age<18||p.currentLb<=0||p.goalLb<=0)return notify("Complete adult profile fields with valid values.");const previous=profile();
+p.targets=calcTargets(p);
+if(previous?.customTargets){
+if(confirm("Keep your manually customized calorie and macro targets?")){
+for(const k of ["kcal","protein","carbs","fat"]){
+if(Number.isFinite(previous.targets?.[k]))p.targets[k]=previous.targets[k];
+}
+p.customTargets=true;
+}
+}else if(previous?.targets){
+const oldEstimate=calcTargets(previous);
+const custom=["kcal","protein","carbs","fat"].some(k=>
+Number.isFinite(previous.targets[k])&&previous.targets[k]!==oldEstimate[k]);
+if(custom&&confirm("Keep your existing custom calorie and macro targets?")){
+for(const k of ["kcal","protein","carbs","fat"]){
+if(Number.isFinite(previous.targets[k]))p.targets[k]=previous.targets[k];
+}
+p.customTargets=true;
+}
+}
+if(!Number.isFinite(p.targets.kcal)||p.targets.kcal<=0){
+return notify("These inputs produced an invalid estimate. Check your profile.");
+}write(KEYS.profile,p);showPage(activePage||"nutrition",true);notify("Nutrition profile saved.")}
+function addFood(entry){const all=foods();all.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),date:selectedDate,...entry});write(KEYS.foods,all);pendingProduct=null;showPage("nutrition",true);notify("Food added to diary.")}
+function scaleNutrients(nutrients,mult){
+const out={};
+for(const n of N){
+const v=nutrients?.[n.key];
+const scaled=Number.isFinite(v)?v*mult:null;
+out[n.key]=Number.isFinite(scaled)?scaled:null;
+}
+return out;
+}
+document.addEventListener("input",e=>{
+ if(activePage==="workouts"&&e.target.closest("#workout-form"))dirty=true;
+ if(e.target.id==="serving-size-grams"||e.target.id==="servings-eaten"){const grams=Number(document.querySelector("#serving-size-grams")?.value),servings=Number(document.querySelector("#servings-eaten")?.value),total=document.querySelector("#total-serving-grams");if(total)total.textContent=Number.isFinite(grams*servings)?(grams*servings).toLocaleString(undefined,{maximumFractionDigits:2}):"—"}
+});
+document.addEventListener("click",async e=>{const jump=e.target.closest("[data-page-jump]");if(jump)return showPage(jump.dataset.pageJump);const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action;
+if(a==="save-weight"){const input=document.querySelector(`#w-${CSS.escape(b.dataset.date)}`);if(!recordWeight(b.dataset.date,input?.value))return notify("Enter a valid body weight.");showPage(activePage,true);notify("Body weight saved.")}
+else if(a==="week-prev"||a==="week-next"){planStart=new Date(planStart||startWeek(new Date()));planStart.setDate(planStart.getDate()+(a==="week-prev"?-7:7));showPage("plan",true)}
+else if(a==="fresh-plan"){if(confirm("Replace the current workout plan?")){write(KEYS.plan,makePlan(pref()));planStart=startWeek(new Date());showPage("plan",true)}}
+else if(a==="start-plan")startPlanned(b.dataset.id,b.dataset.date)
+else if(a==="add-exercise"){document.querySelector("#exercise-list").insertAdjacentHTML("beforeend",exerciseCard());dirty=true}
+else if(a==="remove-exercise"){if(document.querySelectorAll("[data-exercise]").length>1)b.closest("[data-exercise]").remove();dirty=true}
+else if(a==="add-set"){const l=b.closest("[data-exercise]").querySelector(".sets-list");l.insertAdjacentHTML("beforeend",setRow({},l.children.length+1));dirty=true}
+else if(a==="remove-set"){const l=b.closest(".sets-list");if(l.children.length>1){b.closest("[data-set]").remove();[...l.children].forEach((r,i)=>r.querySelector(".set-number").textContent=i+1);dirty=true}}
+else if(a==="edit-workout"){
+if(!dirty||confirm("Discard the unsaved workout changes?"))editWorkout(b.dataset.id);
+}
+else if(a==="repeat-workout"){
+if(dirty&&!confirm("Discard the unsaved workout changes?"))return;
+const w=workouts().find(x=>x.id===b.dataset.id);if(!w)return;showPage("workouts",true);document.querySelector("#workout-form").elements.workoutName.value=w.name||"";document.querySelector("#workout-form").elements.workoutDate.value=localDate();document.querySelector("#exercise-list").innerHTML=(w.exercises||[]).map(x=>exerciseCard({name:x.name,sets:(x.sets||[]).map(()=>({}))})).join("")||exerciseCard();dirty=true}
+else if(a==="delete-workout"){
+if(dirty&&!confirm("Discard the unsaved workout changes?"))return;
+if(confirm("Delete this workout?")){write(KEYS.workouts,workouts().filter(x=>x.id!==b.dataset.id));showPage("workouts",true)}}
+else if(a==="cancel-edit"){if(!dirty||confirm("Discard unsaved changes?"))showPage("workouts",true)}
+else if(a==="range"){chartRange=b.dataset.range;showPage("progress",true)}
+else if(a==="food-prev"||a==="food-next"){const d=parseDate(selectedDate);d.setDate(d.getDate()+(a==="food-prev"?-1:1));selectedDate=localDate(d);pendingProduct=null;showPage("nutrition",true)}
+else if(a==="food-today"){selectedDate=localDate();pendingProduct=null;showPage("nutrition",true)}
+else if(a==="open-scanner")startScanner()
+else if(a==="stop-scanner")stopScanner()
+else if(a==="manual-barcode"){const code=prompt("Enter the full barcode number:");if(code)lookupBarcode(code)}
+else if(a==="search-food")searchFoods()
+else if(a==="choose-product"){const p=window.lastFoodResults?.[Number(b.dataset.index)];if(p)selectProduct(p)}
+else if(a==="clear-pending"){pendingProduct=null;showPage("nutrition",true)}
+else if(a==="add-pending-food"){
+ if(!pendingProduct)return;
+ const servingSize=Number(document.querySelector("#serving-size-grams")?.value),servings=Number(document.querySelector("#servings-eaten")?.value);
+ if(!Number.isFinite(servingSize)||servingSize<=0)return notify("Enter a valid serving size in grams.");
+ if(!Number.isFinite(servings)||servings<=0)return notify("Enter a valid number of servings.");
+ const p=pendingProduct;
+if(p.volumeOnly)return notify("Use manual entry for volume-only products.");
+const totalGrams=servingSize*servings;
+if(!Number.isFinite(totalGrams)||totalGrams<=0)return notify("Check the serving amount.");
+const mult=totalGrams/100;
+if(!Object.values(p.nutrients).some(Number.isFinite)){
+return notify("Nutrition data unavailable. Use manual entry.");
+}
+ addFood({name:p.name,brand:p.brand,meal:document.querySelector("#food-meal").value,amount:`${formatFood(servings)} serving(s) × ${formatFood(servingSize)} g = ${formatFood(totalGrams)} g`,servings,servingSize,totalGrams,servingLabel:p.servingLabel||"",source:p.source,barcode:p.code||"",nutrients:scaleNutrients(p.nutrients,mult)});
+}
+else if(a==="delete-food"){if(!confirm("Delete this food entry?"))return;write(KEYS.foods,foods().filter(x=>x.id!==b.dataset.id));showPage("nutrition",true)}
+else if(a==="water-add"){const all=read(KEYS.water,{});all[selectedDate]=Number(all[selectedDate]||0)+Number(b.dataset.oz);write(KEYS.water,all);showPage("nutrition",true)}
+else if(a==="water-clear"){if(!confirm("Reset water for this day?"))return;const all=read(KEYS.water,{});all[selectedDate]=0;write(KEYS.water,all);showPage("nutrition",true)}
+else if(a==="water-target"){const v=prompt("Daily water target in fl oz:",String(profile()?.waterTarget||64));if(v&&Number.isFinite(Number(v))&&Number(v)>0){const p=profile();p.waterTarget=Number(v);write(KEYS.profile,p);showPage("nutrition",true)}}
+else if(a==="clear-fdc-key"){localStorage.removeItem(KEYS.fdcKey);showPage("settings",true);notify("USDA demo key selected.")}
+});
+document.addEventListener("submit",e=>{const f=e.target;e.preventDefault();
+if(f.id==="setup-form"){if(!f.reportValidity())return;const d=formValues(f);write(KEYS.prefs,d);write(KEYS.plan,makePlan(d));planStart=startWeek(new Date());return showPage("plan",true)}
+if(f.id==="prefs-form"){if(!f.reportValidity())return;const d=formValues(f);write(KEYS.prefs,d);if(!plan()||plan().daysPerWeek!==d.daysPerWeek||
+plan().location!==d.location||plan().goal!==d.goal){
+write(KEYS.plan,makePlan(d));
+planStart=startWeek(new Date());
+}
+showPage("settings",true);return notify("Workout preferences saved.")}
+if(f.id==="profile-form"){if(f.reportValidity())saveProfile(f);return}
+if(f.id==="fdc-form"){const key=formValues(f).apiKey.trim();if(key)write(KEYS.fdcKey,key);else localStorage.removeItem(KEYS.fdcKey);showPage("settings",true);return notify("USDA API key setting saved.")}
+if(f.id==="targets-form"){const p=profile(),d=formValues(f);if(!Number.isFinite(Number(d.kcal))||Number(d.kcal)<=0)
+return notify("Enter a calorie target greater than zero.");
+p.customTargets=true;
+p.targets={...p.targets,kcal:Number(d.kcal),protein:Number(d.protein),carbs:Number(d.carbs),fat:Number(d.fat)};write(KEYS.profile,p);showPage("nutrition",true);return notify("Macro targets saved.")}
+if(f.id==="manual-food"){if(!f.reportValidity())return;const d=formValues(f),count=Number(d.servingCount);
+const amount=Number(d.servingAmount);
+if(!d.name.trim())return notify("Enter a food name.");
+if(!Number.isFinite(count)||count<=0||!Number.isFinite(count*amount)){
+return notify("Enter a valid serving count.");
+}
+const nutrients=scaleNutrients(readManualNutrients(f),count);
+addFood({
+name:d.name.trim(),meal:d.meal,servings:count,
+servingSize:amount,servingUnit:d.servingUnit,
+amount:formatFood(count)+" serving(s) × "+formatFood(amount)+" "+d.servingUnit+
+" = "+formatFood(count*amount)+" "+d.servingUnit,
+source:"Manual",nutrients
+});}
+if(f.id==="workout-form"){if(!f.reportValidity())return;const ex=[...document.querySelectorAll("[data-exercise]")].map(card=>({name:card.querySelector("[data-ex-name]").value.trim(),sets:[...card.querySelectorAll("[data-set]")].map(row=>{const n=row.querySelectorAll('input[type="number"]');return{weight:n[0].value===""?"":Number(n[0].value),reps:n[1].value===""?"":Number(n[1].value),done:row.querySelector("input[type=checkbox]").checked}})}));if(ex.some(x=>!x.name))return notify("Enter a name for each exercise.");
+if(ex.some(x=>x.sets.some(s=>s.done&&(!Number.isInteger(s.reps)||s.reps<1)))){
+return notify("Enter repetitions for every completed set.");
+}const date=f.elements.workoutDate.value;
+const planned=f.elements.planDayId.value;
+if(planned&&workouts().some(w=>w.id!==editId&&w.date===date&&w.planDayId===planned)){
+return notify("A workout for this plan and date already exists.");
+}
+if(f.elements.bodyWeight.value&&!recordWeight(date,f.elements.bodyWeight.value))return notify("Enter a valid body weight.");const all=workouts(),id=editId||(crypto.randomUUID?crypto.randomUUID():String(Date.now())),item={id,name:f.elements.workoutName.value.trim()||"Workout",date,planDayId:f.elements.planDayId.value||"",exercises:ex,createdAt:all.find(w=>w.id===id)?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()},i=all.findIndex(x=>x.id===id);if(i>=0)all[i]=item;else all.push(item);write(KEYS.workouts,all);showPage("workouts",true);notify("Workout saved.")}
+});
+document.addEventListener("change",e=>{if(activePage==="workouts"&&e.target.closest("#workout-form"))dirty=true});
+
+/* FORGE_PATCH_VERSION_5 */
+let foodRequest=0;
+let scannerGeneration=0;
+
+function formatFood(v){
+return Number.isFinite(v)?
+v.toLocaleString(undefined,{maximumFractionDigits:3}):"—";
+}
+
+function barcodeIdentity(raw){
+const digits=cleanCode(raw);
+return digits?digits.padStart(14,"0"):"";
+}
+
+function barcodeVariants(code){
+const variants=new Set([code]);
+if(code.length===11)variants.add("0"+code);
+if(code.length===12)variants.add("0"+code);
+if(code.length===13&&code.startsWith("0"))variants.add(code.slice(1));
+if(code.length===14&&code.startsWith("0")){
+variants.add(code.slice(1));
+if(code.startsWith("00"))variants.add(code.slice(2));
+}
+return [...variants].filter(validUpc);
+}
+
+async function fetchWithTimeout(url){
+const controller=new AbortController();
+const timer=setTimeout(()=>controller.abort(),10000);
+try{
+return await fetch(url,{signal:controller.signal});
+}catch(error){
+throw Error(error.name==="AbortError"?"Database request timed out":"Database connection failed");
+}finally{
+clearTimeout(timer);
+}
+}
+
+function macroPreview(n){
+const value=(key,unit)=>Number.isFinite(n[key])?
+formatFood(n[key])+" "+unit:"Not reported";
+return "<strong>"+value("energy","kcal")+"</strong>"+
+"<br>Protein: "+value("protein","g")+
+" · Carbs: "+value("carbs","g")+
+" · Fat: "+value("fat","g")+
+"<br>Fiber: "+value("fiber","g")+
+" · Sodium: "+value("sodium","mg");
+}
+
+function updateFoodPreview(){
+const box=document.getElementById("live-nutrition");
+const total=document.getElementById("total-serving-grams");
+if(!box||!pendingProduct)return;
+const size=Number(document.getElementById("serving-size-grams")?.value);
+const count=Number(document.getElementById("servings-eaten")?.value);
+const grams=size*count;
+if(pendingProduct.volumeOnly){
+box.textContent="Volume-based product: enter package values manually. No automatic gram conversion was made.";
+if(total)total.textContent="—";
+return;
+}
+if(!Number.isFinite(grams)||size<=0||count<=0){
+box.textContent="Enter a valid serving weight and number of servings.";
+if(total)total.textContent="—";
+return;
+}
+if(total)total.textContent=formatFood(grams);
+const values=scaleNutrients(pendingProduct.nutrients,grams/100);
+box.innerHTML=macroPreview(values)+
+"<br><small>Calculated from reported values per 100 g.</small>";
+}
+
+function updateManualPreview(){
+const form=document.getElementById("manual-food");
+const box=document.getElementById("manual-preview");
+if(!form||!box)return;
+const count=Number(form.elements.servingCount.value);
+const size=Number(form.elements.servingAmount.value);
+if(count<=0||!Number.isFinite(count)){
+box.textContent="Enter a valid serving count.";
+return;
+}
+const values=scaleNutrients(readManualNutrients(form),count);
+box.innerHTML=(size>0?"Total amount: "+formatFood(size*count)+" "+
+esc(form.elements.servingUnit.value)+"<br>":"")+macroPreview(values);
+}
+
+document.addEventListener("input",event=>{
+const t=event.target;
+if(t.id==="serving-size-grams"||t.id==="servings-eaten"){
+updateFoodPreview();
+}
+if(t.closest("#manual-food"))updateManualPreview();
+});
+
+document.addEventListener("change",event=>{
+const t=event.target;
+if(t.name==="workoutDate"&&t.closest("#workout-form")){
+t.form.elements.bodyWeight.value=weightAt(t.value);
+}
+if(t.closest("#manual-food"))updateManualPreview();
+});
+
+document.addEventListener("keydown",event=>{
+if(event.key==="Enter"&&event.target.id==="food-search"){
+event.preventDefault();
+searchFoods();
+}
+});
+
+window.addEventListener("beforeunload",event=>{
+if(dirty&&activePage==="workouts"){
+event.preventDefault();
+event.returnValue="";
+}
+});
+
+window.addEventListener("pagehide",()=>{
+stopScanner();
+foodRequest++;
+});
+document.addEventListener("visibilitychange",()=>{
+if(document.hidden)stopScanner();
+});
+
+buildNav();
+if(pref()){if(!plan())write(KEYS.plan,makePlan(pref()));planStart=startWeek(new Date());showPage("dashboard")}else showSetup();
+</script>
+</body>
+</html>
